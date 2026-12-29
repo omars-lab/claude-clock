@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs a command with Node 22.18 or later first on PATH (the Worker tests run TypeScript natively,
+# which needs 22.18+). Bare `node` on these Macs is v18. Fails loud, naming the fix, when no
+# suitable Node is installed under nvm or on PATH.
+set -eu
+ok() { "$1" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=18)?0:1)' 2>/dev/null; }
+for d in $(ls -d "$HOME"/.nvm/versions/node/v2[2-9]* 2>/dev/null | sort -rV); do
+  if ok "$d/bin/node"; then PATH="$d/bin:$PATH"; export PATH; exec "$@"; fi
+done
+if command -v node >/dev/null && ok node; then exec "$@"; fi
+echo "node22: no Node 22.18+ found (nvm or PATH). Fix: nvm install 22" >&2
+exit 2

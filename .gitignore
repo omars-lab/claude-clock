@@ -1,0 +1,39 @@
+# Secrets (gitleaks blocks their contents at commit; these keep them from being staged at all)
+.env
+.env.*
+!.env.example
+.env.keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ecdsa
+id_ecdsa.*
+id_ed25519
+id_ed25519.*
+!id_*.pub
+
+# Agent worktrees (each is its own checkout of a branch)
+.claude/worktrees/
+
+# Local-only Claude settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS and editor
+.DS_Store
+.idea/
+.vscode/
+
+# Build output
+node_modules/
+dist/
+out/
+__pycache__/
+
+# Generated at deploy with the real D1 id (scripts/worker-deploy.py)
+worker/wrangler.deploy.toml

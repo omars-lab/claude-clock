@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template, not installed as it is. The installer replaces __REPO__ with the repo's absolute
+  path and __HOME__ with the user's home folder, creates __HOME__/Library/Logs/claude-clock/
+  (launchd does not create the log folder), then copies this file to ~/Library/LaunchAgents/.
+  The first program is the named launcher, so Login Items shows "claude-clock-pusher", not "uv".
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.omars-lab.claude-clock-pusher</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__REPO__/scripts/claude-clock-pusher</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StandardOutPath</key>
+	<string>__HOME__/Library/Logs/claude-clock/pusher.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/Library/Logs/claude-clock/pusher.log</string>
+</dict>
+</plist>

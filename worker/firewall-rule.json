@@ -1,0 +1,7 @@
+{
+  "ref": "claude_clock_allowlist",
+  "description": "claude-clock: block every request to clock.bytesofpurpose.com that is not one of the Worker's routes with its credential",
+  "action": "block",
+  "enabled": true,
+  "expression": "(http.host eq \"clock.bytesofpurpose.com\" and not ((http.request.method eq \"GET\" and http.request.uri.path eq \"/v1/health\") or (http.request.method eq \"GET\" and http.request.uri.path in {\"/v1/frames/claude\" \"/v1/frames/quotes\"} and (http.request.uri.query contains \"token=\" or len(http.request.headers[\"authorization\"]) gt 0)) or (http.request.method in {\"GET\" \"PUT\" \"POST\"} and http.request.uri.path in {\"/v1/ingest\" \"/v1/config\" \"/v1/messages\"} and len(http.request.headers[\"authorization\"]) gt 0)))"
+}

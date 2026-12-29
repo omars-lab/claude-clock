@@ -1,0 +1,5 @@
+# Per-machine state and screenshots never go in git.
+.state/
+shots/
+# Comment threads are the owner's notes and stay on this machine (the repo is public).
+threads/*.jsonl

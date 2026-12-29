@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock highlight reel: preview</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #101113; --panel: #17191c; --line: #2a2d32; --text: #e6e8ec; --muted: #9aa0a8;
+    --accent: #d97757; --ok: #5fb98a; --warn: #e0a84a; --need: #e57373;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 16px; margin: 40px 0 10px; }
+  p.lead { color: var(--muted); margin: 0 0 22px; max-width: 70ch; }
+
+  .device { background: linear-gradient(#2b2c2f, #1d1e20); border-radius: 18px; padding: 18px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06); }
+  .face { background: #161617; border-radius: 6px; padding: 16px 18px; display: flex; justify-content: center;
+    box-shadow: inset 0 2px 10px rgba(0,0,0,.7); }
+  #face-inner { width: 100%; display: flex; justify-content: center; }
+  #clock { display: block; }
+  .face { position: relative; }
+  #cols { position: absolute; }
+  #cols .col { position: absolute; top: 0; height: 100%; }
+  #cols.commenting .col { cursor: crosshair; }
+  #cols.commenting .col:hover { background: rgba(91, 155, 255, .14); box-shadow: inset 0 0 0 2px #5b9bff; }
+
+  .caption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 14px 2px 0; min-height: 28px; }
+  #cap-name { font-weight: 600; }
+  #cap-window { color: var(--muted); }
+  #cap-card { color: var(--muted); font-size: 13px; margin-left: auto; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid currentColor; white-space: nowrap; }
+  .badge.snapshot { color: var(--ok); }
+  .badge.one-off { color: var(--warn); }
+  .badge.needs { color: var(--need); }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 18px 0 0;
+    padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; border-right: 1px solid var(--line); border-radius: 0; }
+  .seg button:last-child { border-right: 0; }
+  button { background: #22252a; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    font: inherit; font-size: 14px; padding: 7px 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover { background: #2a2e34; }
+  button[aria-pressed="true"] { background: var(--accent); color: #1a0f0a; font-weight: 600; }
+  button svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  label { color: var(--muted); font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+  input[type=range] { width: 120px; accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+
+  .dirs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .dir { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .dir b { display: block; margin-bottom: 2px; }
+  .dir span { color: var(--muted); font-size: 14px; }
+
+  #icons { display: flex; flex-wrap: wrap; gap: 14px; }
+  #icons figure { margin: 0; background: #161617; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #icons figcaption { font-size: 12px; color: var(--muted); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--panel); color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td:nth-child(5) { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; min-width: 220px; }
+  ul { padding-left: 20px; }
+  li { margin: 4px 0; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: #1e2125; padding: 1px 5px; border-radius: 4px; }
+  #error { background: #3a1517; color: #ffd6d6; border: 1px solid var(--need); border-radius: 10px;
+    padding: 12px; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+
+  h3 { font-size: 15px; margin: 22px 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  h4 { font-size: 14px; margin: 16px 0 4px; }
+  p.note { color: var(--muted); max-width: 75ch; }
+  .part { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 12px; margin-top: 14px; }
+  .part.proposal { border-color: #5a4a2a; }
+  .flow { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
+  .flow .row, .flow .join { display: grid; grid-template-columns: 1fr 22px 1.3fr 22px 1fr; align-items: center; gap: 6px; }
+  .flow .join { grid-template-columns: 22px 1fr 22px 1fr 22px 1fr; margin-top: 4px; }
+  .box { border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.35; border: 1px solid var(--line); background: #1c1f23; }
+  .box code { font-size: 12px; background: none; padding: 0; overflow-wrap: anywhere; }
+  .box.src { border-color: #3b4a5c; }
+  .box.tool { border-color: #6b4a3a; background: #221b18; }
+  .box.file { border-color: #3c5a48; }
+  .box.out { border-color: #5a5a62; background: #202227; }
+  .arr { width: 22px; height: 22px; stroke: var(--muted); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; justify-self: center; }
+  .arr.down { transform: rotate(90deg); }
+  table.mini { width: auto; margin: 6px 0; font-size: 13px; }
+  table.mini th, table.mini td { padding: 4px 10px 4px 0; }
+  table.mini th { background: none; }
+
+  @media (max-width: 640px) {
+    .flow .row, .flow .join { grid-template-columns: 1fr; gap: 2px; }
+    .flow .arr { transform: rotate(90deg); }
+    .flow .row { padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+    .part { padding: 2px 12px 10px; }
+    main { padding: 18px 14px 40px; }
+    .device { padding: 10px; border-radius: 14px; }
+    .face { padding: 10px 8px; }
+    .dirs { grid-template-columns: 1fr; }
+    .controls { gap: 10px 12px; }
+    #cap-card { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clock highlight reel: preview</h1>
+  <p class="lead">What new frames would look like on the LaMetric TIME, drawn pixel by pixel. Nothing here
+    is sent to the clock. Each stat names its time window; stats in random order. Picked (2026-12-29): direction C, the ticker, and the calendar for plan used; A and B stay for comparison.</p>
+
+  <pre id="error" hidden></pre>
+
+  <div class="device"><div class="face" id="face"><canvas id="clock" aria-label="Clock screen preview"></canvas><div id="cols" aria-label="Clock pixel columns, one comment target each"></div></div></div>
+
+  <div class="caption" aria-live="polite">
+    <span id="cap-name"></span><span id="cap-window"></span><span id="cap-status" class="badge"></span>
+    <span id="cap-card"></span>
+  </div>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Direction">
+      <button data-dir="A">A Calm cards</button>
+      <button data-dir="B">B Callouts</button>
+      <button data-dir="C">C Ticker</button>
+    </div>
+    <button id="next" title="Next stat">
+      <svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7z"/><path d="M19 5v14"/></svg>Next</button>
+    <button id="pause" aria-pressed="false">Pause</button>
+    <label>Speed <input id="speed" type="range" min="0.5" max="3" step="0.25" value="1"><span id="speed-out">1x</span></label>
+    <label><input id="with-new" type="checkbox" checked> Stats the snapshot lacks</label>
+  </div>
+
+  <div class="dirs">
+    <div class="dir" data-comment-id="direction-a"><b>A Calm stat cards</b><span>The number holds still and centred, then its window slides in
+      ("40.5M", then "TODAY"). The icon says what it counts.</span></div>
+    <div class="dir" data-comment-id="direction-b"><b>B Highlight callouts</b><span>A short callout first ("TODAY", "1000+", "STREAK",
+      "NEW RECORD"), with fireworks on milestones and records, then the stat, scrolling.</span></div>
+    <div class="dir" data-comment-id="direction-c"><b>C Ticker</b><span>One long sentence per stat, spelled out and scrolling
+      ("~40 MILLION TOKENS TODAY"), with stars round the milestones.</span></div>
+  </div>
+
+  <h2>Icons (8 x 8, built on the clock's Claude mascot)</h2>
+  <p class="note">Tokens, sessions and commits use the mascot the clock shows today, walking left and right.
+    The others shrink it so it can hold an item: a speech bubble (comments), a page (artifacts), fireworks
+    (milestones and records), a cup (top day), a torch (streak) or Claude tossing fireballs (claude-fireball, a second option), and for plan used two options to pick from: a calendar page whose days fill up (claude-plan-calendar, in the reel for now) or a small clock held up, its hand stepping round (claude-plan-clock).
+    The mascot is Anthropic's character: drawing our own variants is fine on a personal clock, and a store
+    release would need permission or a different character.</p>
+  <div id="icons"></div>
+
+  <h2>Every stat we could show</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Stat</th><th>Data</th><th>Window</th><th>Value</th><th>Ticker text (C)</th><th>How it is counted</th><th>In the reel</th></tr></thead>
+    <tbody id="stat-rows"></tbody>
+  </table></div>
+
+  <h2>Snapshot fields left out on purpose</h2>
+  <ul id="left-out"></ul>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h16M13 6l6 6-6 6"/></symbol>
+  </svg>
+
+  <section id="design" data-comment-id="design">
+    <h2>Design: how the stats are counted</h2>
+    <p class="note">One command line tool does all of it: <code>lametric</code>, this repo's own Python tool
+      (run as <code>uv run lametric ...</code>). A launch agent runs its pusher every 60 seconds.</p>
+
+    <div class="part" data-comment-id="design-today">
+      <h3>How it works today</h3>
+      <div class="flow">
+        <div class="row">
+          <div class="box src">Claude Code's session logs on this Mac</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box tool"><code>ccusage daily --json --offline --since &lt;today&gt;</code>, every 5 minutes</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box file">usage/today.json: tokens and cost, <b>today only</b></div>
+        </div>
+        <div class="row">
+          <div class="box src">Claude Code's status line</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box tool"><code>lametric statusline-record</code></div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box file">limits files: the 7-day and 5-hour plan windows</div>
+        </div>
+        <div class="row">
+          <div class="box src">Hub page comment threads in every repo</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box tool">comment scan, at most every 10 minutes</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box file">comments today, all time, open</div>
+        </div>
+        <div class="row">
+          <div class="box src">Each artifact a session creates</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box tool">hook: <code>lametric event artifact</code></div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box file">created.jsonl (times only) and a saved all-time total</div>
+        </div>
+        <div class="join">
+          <svg class="arr down"><use href="#arrow"/></svg>
+          <div class="box out">Snapshot: one JSON per Mac, every 60 seconds</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box out">Frames built from it</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box out">Clock: sent only when the frames change</div>
+        </div>
+      </div>
+      <ul>
+        <li><b>Tokens and cost:</b> ccusage is an open-source npm tool that reads Claude Code's own session logs.
+          The pusher runs it every 5 minutes and keeps only today's row.</li>
+        <li><b>Plan used:</b> the status line writes each window it is given to a state file. The snapshot takes
+          the newest one per window and drops it after its reset time.</li>
+        <li><b>Comments:</b> the scan reads every repo's <code>.page-comments/threads/*.jsonl</code> under the
+          comment folders, one copy per thread across worktrees, and counts the owner's comments today and all time, and the open threads.</li>
+        <li><b>Artifacts:</b> a hook after each tool call notes every artifact created, by time only. The all-time
+          total is a count saved once, plus the creations noted since.</li>
+        <li><b>The gap:</b> nothing keeps a day-by-day history. So there are no 30-day totals, top day, streak or
+          chart; the numbers marked "counted once by hand" above came from one manual run.</li>
+      </ul>
+    </div>
+
+    <div class="part proposal" data-comment-id="design-proposal">
+      <h3>Proposed: <code>lametric stats</code> <span class="badge one-off">Proposal, comment here</span></h3>
+      <div class="flow">
+        <div class="row">
+          <div class="box src">ccusage daily, thread times, created.jsonl, session starts, git log</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box tool"><code>lametric stats refresh</code></div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box file">Daily history in the state folder: one row of facts per day</div>
+        </div>
+        <div class="join">
+          <svg class="arr down"><use href="#arrow"/></svg>
+          <div class="box out">Worked out when read: totals, 30 days, top day, streak, records, chart</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box out"><code>stats show</code> (text or <code>--json</code>)</div>
+          <svg class="arr"><use href="#arrow"/></svg>
+          <div class="box out"><code>stats push</code>: reel frames to the clock</div>
+        </div>
+      </div>
+      <ul>
+        <li><b><code>lametric stats refresh</code></b> writes one row per day to a history file in the state folder,
+          never the repo: date, work tokens, cost, comments left, artifacts made, sessions started, commits.
+          On its first run it fills in past days from ccusage's full history and the dates in the thread files.</li>
+        <li><b>Rows hold facts only.</b> Totals, 30-day sums, the top day, the streak, records and the chart are
+          worked out each time they are read, and never saved (this repo's rule: save the inputs, work out the rest).</li>
+        <li><b>Where each field comes from:</b>
+          <table class="mini">
+            <tr><th>Field</th><th>Source</th></tr>
+            <tr><td>Work tokens, cost</td><td>ccusage daily</td></tr>
+            <tr><td>Comments left</td><td>the times on thread rows</td></tr>
+            <tr><td>Artifacts made</td><td>created.jsonl</td></tr>
+            <tr><td>Sessions started</td><td>a session-start hook event (new counting)</td></tr>
+            <tr><td>Commits</td><td><code>git log --since</code> over the workspace repos (new counting)</td></tr>
+          </table>
+        </li>
+        <li><b><code>lametric stats show [--json]</code></b> prints every stat with its window, the way the clock would say it.</li>
+        <li><b><code>lametric stats push [--force]</code></b> builds the reel frames and sends them when they change,
+          and again every 10 minutes anyway, so a test frame or a clock restart can't leave old frames up.</li>
+        <li><b>Several Macs:</b> each Mac keeps its own daily rows. Once the Worker is live, it adds up the rows of
+          the same day across Macs.</li>
+      </ul>
+      <h4>Open questions</h4>
+      <ul>
+        <li>Which repos count for commits: every repo under the workspace folder, or a chosen list?</li>
+        <li>What counts as a session: every session start, or only a session with at least one prompt?</li>
+        <li>How far back the first fill-in goes: everything ccusage and the thread files have, or a set number of days?</li>
+        <li>Does <code>stats push</code> replace today's <code>lametric push</code> (and its 60-second loop), or does
+          <code>lametric push</code> just learn the reel frames and the 10-minute resend?</li>
+      </ul>
+    </div>
+  </section>
+
+  <h2>What is filmed and what is assumed</h2>
+  <ul>
+    <li>Filmed on the clock: square pixels with a thin gap, unlit pixels invisible, a cool white, capitals only,
+      text centred when it fits and scrolling right to left when it does not, frames sliding vertically.</li>
+    <li>Filmed: the bar frame (the value centred on rows 2 to 6 of 8 with one blank row above and below, a one-row bar on the bottom row across the
+      29-column text area, the unfilled part dim) and the chart frame (no icon, bars 3 columns wide from the
+      left, the largest filling all 8 rows, drawn in left to right over about a second).</li>
+    <li>Assumed: the font (our own 5-row table; the clock uses its own), that plain text sits on the same rows
+      as the bar frame's value, the scroll speed, how long a frame stays, the slide's direction and length.</li>
+    <li>The clock cannot draw extra effects in the text area: colour and animation live only in the 8 x 8 icon.
+      So the fireworks are an icon, and the text never flashes.</li>
+    <li>Checked on the clock: My Data takes an icon as <code>data:image/png;base64,...</code>, so these drawn icons
+      can go to the clock in any colour, not only gallery icons. (<code>lametric/art.py</code>'s palette is only
+      for our own Python-side drawing.)</li>
+  </ul>
+</main>
+<script src="art.js"></script>
+<script src="font.js"></script>
+<script src="stats.js"></script>
+<script src="reel.js"></script>
+</body>
+</html>

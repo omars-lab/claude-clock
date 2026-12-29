@@ -1,0 +1,31 @@
+# Waiting on the owner
+
+Each item: what to look at, what was chosen and why, how to undo it.
+
+## Go public as a fresh repo (yes given 2026-12-29)
+
+- **Look at:** `docs/design/going-public.md` sections 2 and 3, and the dry run
+  `scripts/go-public.sh` prints.
+- **Recommended:** a fresh public repo with one clean commit; this one becomes
+  `claude-clock-private`, archived. It leaves behind 79 commits with a personal email and 30 pull
+  requests that name the clock's address.
+- **Run:** `scripts/go-public.sh --apply`.
+- **Undo:** make the new repo private or delete it; rename `claude-clock-private` back and
+  unarchive it.
+
+## Choices made without asking (two-way doors)
+
+- **Comment threads stay on this Mac.** `.page-comments/threads/*.jsonl` is ignored, the go-public copy
+  leaves the old ones out, and new comments are signed "owner". Undo: remove the ignore line and set
+  `author` in `.page-comments/config.json`.
+- **A clone without the config-manager plugin runs plain gitleaks on commit** instead of being blocked, so
+  others can contribute to the public repo; with no gitleaks at all the commit is still blocked.
+
+- **Licence MIT, holder "omars-lab".** It matches the public plugin repo. Undo: change `LICENSE`.
+- **Animation text one pixel taller** (`FONT_TALL`), as asked. The hub preview keeps the clock's
+  real 5-row font. Undo: use `FONT` in `scripts/clock-svg.mjs`.
+- **Second copies of secrets go through a backup command** (`lametric/backup.py`). This Mac's is
+  `~/.config/claude-clock/backup`, which calls the password manager. Undo: delete that file, and
+  the Keychain copy is the only one.
+- **The portfolio card:** which of the six current cards the clock replaces is yours to pick, after
+  the repo is public.

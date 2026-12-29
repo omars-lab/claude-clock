@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "author": "owner",
+  "resolve": "when-fixed",
+  "serve": {
+    "root": "preview",
+    "port": 8769
+  },
+  "shotsDir": "~/Library/Mobile Documents/com~apple~CloudDocs/CloudDesktop/data"
+}

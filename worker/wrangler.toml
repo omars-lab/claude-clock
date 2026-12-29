@@ -1,0 +1,33 @@
+# The claude-clock Worker (cdk repo, docs/design/lametric/design.md section 6.4).
+# Not deployed yet. The deploy steps are in README.md.
+
+name = "claude-clock"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+# Applied at deploy: the clock polls this name, so it must not move later (design 4.3).
+# Before the first deploy, add a Cloudflare Access application for this name with a Bypass
+# policy, or the zone's wildcard Access app answers 302 instead of the Worker.
+routes = [
+  { pattern = "clock.bytesofpurpose.com", custom_domain = true },
+]
+
+# The stale check and message clean-up (design 5.3). Every 10 minutes, in UTC.
+[triggers]
+crons = ["*/10 * * * *"]
+
+# The database_id is a placeholder: no real IDs in the repo (IDs come from .env).
+# At deploy, the deploy step replaces it with the CLAUDE_CLOCK_D1_ID value from the repo's .env.
+[[d1_databases]]
+binding = "DB"
+database_name = "claude-clock"
+database_id = "__D1_DATABASE_ID__"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
+
+# Secrets (set with `wrangler secret put`, values from the Keychain, never in this file):
+#   MAC_SECRETS        JSON map of caller name to the hex SHA-256 of its bearer secret
+#   POLL_TOKEN_SHA256  hex SHA-256 of the clock's poll token

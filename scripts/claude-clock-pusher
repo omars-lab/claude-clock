@@ -1,0 +1,33 @@
+#!/bin/sh
+# claude-clock-pusher: the launchd job's first program (design section 5.3, step 3).
+#
+# Why this file exists: launchd shows a job by its first program. Pointed straight at `uv`,
+# macOS Login Items would show "uv". This small launcher carries the name of what the job does,
+# then `exec`s the real command, so the process keeps this name and no shell stays behind.
+#
+# What it runs: `uv run lametric push --loop`, which builds the snapshot every 60 s and sends
+# the clock frames when they change or every 10 minutes, then refreshes the stats history every
+# 5 minutes. NOTE: the `push --loop` subcommand is wired into
+# lametric/cli.py separately (it calls lametric.pusher.run_loop); this launcher expects it.
+set -eu
+
+# Run from the repo root, found from this script's own path (scripts/ sits one level down).
+REPO=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$REPO"
+
+# launchd starts jobs with PATH=/usr/bin:/bin:/usr/sbin:/sbin, which has no uv in it.
+PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+
+# ccusage (run for today's tokens) needs node 20 or later. Put the newest nvm v2x first.
+NODE_DIR=$(ls -d "$HOME"/.nvm/versions/node/v2[0-9].* 2>/dev/null | sort -V | tail -n 1 || true)
+if [ -n "$NODE_DIR" ]; then
+  PATH="$NODE_DIR/bin:$PATH"
+else
+  # Not fatal: the pusher still sends limits and session state; each ccusage refresh logs
+  # ev=ccusage_failed until node 20+ is installed.
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ev=pusher_no_node20 msg=\"no node v20+ under ~/.nvm; today's tokens will not refresh\"" >&2
+fi
+export PATH
+
+# CLAUDE_CLOCK_PUSH_TO=worker (set in the launchd job) sends to the Worker instead of the clock.
+exec uv run lametric push --loop --to "${CLAUDE_CLOCK_PUSH_TO:-clock}"
