@@ -239,7 +239,7 @@ def score_one(args) -> dict:
 def _flat_vars(v: dict, truth: dict) -> dict:
     out = {k: v[k] for k in ("screen_frac", "roll_deg", "turn_deg", "tip_deg", "focus_blur", "motion_blur",
                               "lit_level", "gain", "glare_strength", "glare_area", "noise_sigma", "jpeg_quality",
-                              "dot_radius", "glow_strength", "glow_sigma", "off_level")}
+                              "dot_half", "glow_strength", "glow_sigma", "off_level")}
     out["image_w"] = v["image_size"][0]
     out["cast"] = max(abs(c) for c in v["cast"])
     out["flicker"] = max([fb["darker"] for fb in v["flicker"]], default=0.0)
@@ -307,7 +307,7 @@ def targets(recs: list[dict], t8_ms: list[float]) -> dict:
 
 BREAK_VARS = ["ppd", "image_w", "roll_deg", "turn_deg", "tip_deg", "focus_blur", "motion_blur", "lit_level",
               "gain", "cast", "glare_strength", "glare_area", "noise_sigma", "jpeg_quality", "flicker",
-              "dot_radius", "glow_strength", "off_level"]
+              "dot_half", "glow_strength", "off_level"]
 
 
 def breakdown(recs: list[dict], bins: int = 4) -> dict:

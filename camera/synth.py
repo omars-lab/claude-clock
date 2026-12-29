@@ -180,7 +180,9 @@ def draw_variations(rng: np.random.Generator, stress: bool = False) -> dict:
     n = int(rng.integers(0, 4))
     v["flicker"] = [{"y": _u(rng, (0, 1)), "half_height": _u(rng, (0.05, 0.2)),
                      "darker": _u(rng, (0, 0.5))} for _ in range(n)]
-    v["dot_radius"] = _u(rng, (0.30, 0.42))
+    # Half the side of a lit square, in cells. The real clock's pixels are squares with a thin gap:
+    # in the first camera pictures, lit neighbours dimmed only 20 to 30% between them.
+    v["dot_half"] = _u(rng, (0.38, 0.46))
     v["glow_sigma"] = _u(rng, (0.2, 0.6))
     v["glow_strength"] = _u(rng, (0.0, 0.4))
     v["off_level"] = _u(rng, (0.0, 0.08))
@@ -302,7 +304,7 @@ def local_pitch(H, uv) -> float:
 def flat_screen(on, rgb, v: dict, P: int, state: str) -> tuple[np.ndarray, np.ndarray]:
     """The clock face seen straight on at P pixels per dot: (RGB light, body alpha).
 
-    Lit dots are discs of the cell colour times the lit level, with a soft glow (energy kept,
+    Lit dots are squares of the cell colour times the lit level, with a soft glow (energy kept,
     spread by a Gaussian). Unlit dots show at `off_level` of the lit level, or not at all when the
     clock is off. The body is a border slightly lighter than the face, with a soft edge."""
     W = on.shape[1]
@@ -315,8 +317,9 @@ def flat_screen(on, rgb, v: dict, P: int, state: str) -> tuple[np.ndarray, np.nd
     cx = np.clip(np.floor(xs).astype(int), 0, W - 1)
     dy = ys - (cy + 0.5)
     dx = xs - (cx + 0.5)
-    r = np.sqrt(dy[:, None] ** 2 + dx[None, :] ** 2)
-    disc = np.clip((v["dot_radius"] - r) * P + 0.5, 0, 1).astype(np.float32)
+    half = v["dot_half"]  # a square with a soft one-pixel edge, not a round dot
+    disc = (np.clip((half - np.abs(dy)) * P + 0.5, 0, 1)[:, None]
+            * np.clip((half - np.abs(dx)) * P + 0.5, 0, 1)[None, :]).astype(np.float32)
     inside = ((ys >= 0) & (ys < 8))[:, None] & ((xs >= 0) & (xs < W))[None, :]
     disc *= inside
     L = 0.0 if state == "off" else v["lit_level"]

@@ -67,9 +67,9 @@ The generator makes images whose right answer is known. Each image is decided by
 
 ### 3.2 From a grid to a dot image
 
-Each cell becomes a round dot on a dark face, drawn at 8 times the final size and then shrunk, so aliasing and moiré appear as they would on a real sensor:
+Each cell becomes a square dot on a dark face, drawn at 8 times the final size and then shrunk, so aliasing and moiré appear as they would on a real sensor:
 
-- **Lit dots.** Disc radius 0.30 to 0.42 of the pitch. Text is white and icon dots take their colour. A soft glow is added, a Gaussian of 0.2 to 0.6 pitch at 0 to 40% strength.
+- **Lit dots.** Squares with a soft edge, half-side 0.38 to 0.46 of the pitch, so the gap between neighbours is thin, as on the real clock (first camera pictures, 2026-12-28: lit neighbours dim only 20 to 30% between them). Round dots were the first guess; see `docs/issues/camera-square-pixels.md`. Text is white and icon dots take their colour. A soft glow is added, a Gaussian of 0.2 to 0.6 pitch at 0 to 40% strength.
 - **Off dots.** 0 to 8% of the lit level. Whether unlit dots show through the screen is not known (not found), so the range includes none.
 - **The clock's body.** A dark border around the screen, 0.5 to 2 pitch wide, slightly lighter than the screen face, with a soft edge.
 
