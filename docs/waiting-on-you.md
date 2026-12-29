@@ -2,16 +2,17 @@
 
 Each item: what to look at, what was chosen and why, how to undo it.
 
-## Go public as a fresh repo (yes given 2026-12-29)
+## Done: public since 2026-12-29
 
-- **Look at:** `docs/design/going-public.md` sections 2 and 3, and the dry run
-  `scripts/go-public.sh` prints.
-- **Recommended:** a fresh public repo with one clean commit; this one becomes
-  `claude-clock-private`, archived. It leaves behind 79 commits with a personal email and 30 pull
-  requests that name the clock's address.
-- **Run:** `scripts/go-public.sh --apply`.
-- **Undo:** make the new repo private or delete it; rename `claude-clock-private` back and
-  unarchive it.
+github.com/omars-lab/claude-clock: one clean commit, the noreply author. CI runs the gitleaks scan and
+the tests, and GitHub secret scanning and push protection are on. The old repo is
+`claude-clock-private`, archived. `check-readme.mjs --repo` finds no "must" findings.
+
+## Pick the portfolio card the clock replaces
+
+- **Look at:** the six cards on the portfolio; the clock's card art is `docs/media/clock.svg`.
+- **Then:** set the repo's website link to that card (About > Website), and add a 1280x640 social
+  preview picture (Settings > Social preview). Those are the two "should" findings left.
 
 ## Choices made without asking (two-way doors)
 
