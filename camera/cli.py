@@ -1,6 +1,7 @@
 """The camera check's command line: `python -m camera.cli <command>`.
 
   synth  --n N --seed S   make the synthetic set in the state folder, score it, fail on a missed target
+  diagnose --n N --seed S  which finder step missed, on a set synth already made and scored
   read   IMAGE --corners x1,y1,...,x4,y4   one read of one image, as JSON and a text picture
   find   IMAGE            find the screen in one image of the calibration frame
 """
@@ -58,6 +59,12 @@ def _find(a) -> int:
     return 0 if f["state"] == "found" else 1
 
 
+def _diagnose(a) -> int:
+    from camera import diagnose
+    print(diagnose.run(a.seed, a.n, a.workers))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m camera.cli", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -73,8 +80,12 @@ def main(argv=None) -> int:
     f = sub.add_parser("find", help="find the screen in an image of the calibration frame")
     f.add_argument("image")
     f.add_argument("--width", type=int, default=37)
+    d = sub.add_parser("diagnose", help="which finder step missed, on a set already made and scored by synth")
+    d.add_argument("--n", type=int, required=True)
+    d.add_argument("--seed", type=int, required=True)
+    d.add_argument("--workers", type=int, default=None)
     a = ap.parse_args(argv)
-    return {"synth": _synth, "read": _read, "find": _find}[a.cmd](a)
+    return {"synth": _synth, "read": _read, "find": _find, "diagnose": _diagnose}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -18,9 +18,10 @@ Lit cells are now squares with a soft one-pixel edge, half-side `dot_half` 0.38 
 pitch (a gap of 0.08 to 0.24). The variation is renamed from `dot_radius` to `dot_half` in the
 picture maker and the scorer's breakdown.
 
-The finder (brightness peaks over their surroundings) and the reader (each cell against the dark
-gap at its corners) make no round-dot assumption, so they are unchanged. The scores before and after
-are in the camera pull request.
+The finder and the reader were left unchanged. The finder does depend on the gap: its peak search
+needs a lit dot that stands brighter than the gap around it, so a thin, blurred gap starves it
+(measured in `camera-finder-thin-gaps.md`). The reader compares each cell with the dark gap at its
+corners. The scores before and after are below and in the camera pull request.
 
 ## Still open
 
@@ -47,4 +48,5 @@ Held-out set, seed 11, 2,000 pictures of each kind (`make camera-synth N=2000 SE
 The finder loses most where the gap is thinnest (screen found 0.91 at half-side 0.38 to 0.40, 0.75
 at 0.44 to 0.46), and with strong focus blur, gain and glow. Its peak search looks for each lit dot
 standing clear of its neighbours. With a thin gap, neighbours run together, so that is the next
-thing to change. Nothing was loosened to pass.
+thing to change. Nothing was loosened to pass. The measurement that followed is in
+`camera-finder-thin-gaps.md`.
