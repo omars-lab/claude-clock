@@ -10,8 +10,10 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
 
 ## Camera check: what should the finder be tuned for?
 
-- **Look at:** `docs/issues/camera-finder-thin-gaps.md`. Nearly every picture the finder misses has
-  almost no dip between lit neighbours (median 0 to 5%). The real clock showed 20 to 30%.
+- **Look at:** `docs/issues/camera-finder-thin-gaps.md`. The finder finds 0.99 of pictures with a
+  dip of 20% or more between lit neighbours, but only 0.34 of those under 5%, and 59 of those 97
+  are clipped to white. The real clock showed 20 to 30%, judged by eye; those pictures are not on
+  this Mac.
 - **Options:**
   1. **Measure the dip on more real pictures first (recommended).** Film the clock at the distances
      and light the camera will really see, then set the made-up blur and gain so the dips match.

@@ -69,7 +69,7 @@ def _one(args) -> dict:
     # The dip: how much dimmer the gap between two lit side-by-side neighbours is than their
     # centres, on the raw picture. The real clock showed 20 to 30% (2026-12-28 pictures).
     pairs = [(r, c) for r, c in zip(rr, cc) if c + 1 < W and on[r, c + 1]]
-    dip = None
+    dip, clipped = None, False
     if pairs:
         cen = synth.apply_h(H, np.array([[c + 0.5, r + 0.5] for r, c in pairs] + [[c + 1.5, r + 0.5] for r, c in pairs]))
         gap = synth.apply_h(H, np.array([[c + 1.0, r + 0.5] for r, c in pairs]))
@@ -79,6 +79,7 @@ def _one(args) -> dict:
             ys = np.clip(np.round(xy[:, 1]).astype(int), 0, g.shape[0] - 1)
             return g[ys, xs]
         c_lvl = float(np.median(at(cen)))
+        clipped = c_lvl >= 0.98  # the lit centres sit at white: the camera clipped them
         if c_lvl > 1e-3:
             dip = 1.0 - float(np.median(at(gap))) / c_lvl
     lat = find.lattice(g, W)
@@ -92,7 +93,7 @@ def _one(args) -> dict:
         stage = "missed_cells"
     else:
         stage = "late_step"
-    return {"path": path, "stage": stage, "counts": counts, "offs": offs, "dip": dip,
+    return {"path": path, "stage": stage, "counts": counts, "offs": offs, "dip": dip, "clipped": clipped,
             "dot_half": truth["variations"]["dot_half"], "pitch_true": p_true,
             "pitch_found": p_fit}
 
@@ -126,6 +127,21 @@ def run(seed: int, n: int, workers: int | None = None) -> str:
                     if by_id[i]["stage"] == "wrong_pitch")
     if ratios:
         lines.append("  wrong pitch, found / true: " + " ".join(f"{x:.2f}" for x in ratios))
+    lines += ["", "Found with corners close, by dip between lit neighbours (all in-range pictures):"]
+    for lo, hi in ((0.0, 0.05), (0.05, 0.1), (0.1, 0.2), (0.2, 9.0)):
+        ids = [i for i, x in by_id.items() if x["dip"] is not None and lo <= x["dip"] < hi]
+        ok = sum(i not in missed_ids for i in ids)
+        lines.append(f"  dip {lo:.2f} to {'up' if hi > 1 else f'{hi:.2f}'}: {ok}/{len(ids)} found"
+                     f" ({ok / max(1, len(ids)):.2f}), lit centres clipped to white in {sum(by_id[i]['clipped'] for i in ids)}")
+    turn = {r["id"]: r["vars"]["turn_deg"] for r in full}
+    for name, keep in (("turned right (turn > 0)", lambda t: t > 0), ("turned left (turn <= 0)", lambda t: t <= 0)):
+        ids = [i for i in by_id if keep(turn[i])]
+        miss = [i for i in ids if i in missed_ids]
+        lines.append(f"  {name}: {len(miss)}/{len(ids)} missed, median dip of the misses {_med([by_id[i]['dip'] for i in miss]):.3f}")
+        for lo, hi in ((0.0, 0.05), (0.05, 0.2), (0.2, 9.0)):
+            band = [i for i in ids if by_id[i]["dip"] is not None and lo <= by_id[i]["dip"] < hi]
+            lines.append(f"    dip {lo:.2f} to {'up' if hi > 1 else f'{hi:.2f}'}: "
+                         f"{sum(i in missed_ids for i in band)}/{len(band)} missed")
     lines += ["", "Peaks at the true pitch, per lit cell, by pixel half-side (missed / found pictures):",
               "  half-side    pictures  no peak  one peak  two or more  median offset (pitches)  median dip  dip < 0.2"]
     for which, keep in (("missed", True), ("found", False)):
