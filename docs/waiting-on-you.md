@@ -14,6 +14,19 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
 - **Then:** set the repo's website link to that card (About > Website), and add a 1280x640 social
   preview picture (Settings > Social preview). Those are the two "should" findings left.
 
+## Decided
+
+- **The waiting-list commit with the personal email stays** (owner, 2026-12-29: leave it). The checkout now
+  commits as the noreply address.
+
+## Backlog
+
+- `.claude/memories/` is tracked, and the repo is public: a memory note a session writes would be committed.
+  Read each new note before committing, or ignore the notes and keep only `MEMORY.md`.
+- A clone on another Mac still has `origin` pointing at what is now the public repo: re-clone it before its
+  next push.
+- Move the `clock.bytesofpurpose.com` host into `.env`, as endpoints should be.
+
 ## Choices made without asking (two-way doors)
 
 - **Comment threads stay on this Mac.** `.page-comments/threads/*.jsonl` is ignored, the go-public copy

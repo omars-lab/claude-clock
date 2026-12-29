@@ -14,3 +14,11 @@ folded: no
 ## Worth copying
 - A go-public script that is a dry run by default (it builds the copy, runs gitleaks, checks the only author is the noreply address) made the one irreversible step a single yes.
 - Lifting a tool into a plugin only after it was proven in a real repo (the GIF writer and the SVG technique) kept the plugin small.
+
+## Snags in the go-public run itself
+- `scripts/go-public.sh`: adding `-i` to the personal-detail grep for the first name also made `/Users/` match an
+  API path (`/api/v2/users/me`). Paths now match case-sensitively, the name in any case.
+- `scripts/go-public.sh`: after the rename, renaming `origin` to `private` left `private` pointing at the new public
+  repo (the old URL now names it). The script now sets the archived repo's URL, over SSH like the checkout.
+- The checkout's own git email was never switched to noreply, so the first commit after going public carried the
+  personal one. Fixed in the checkout's git config; the owner chose to leave that commit as it is.
