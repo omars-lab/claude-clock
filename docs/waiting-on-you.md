@@ -26,6 +26,9 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
      areas and the solid icon, not from one peak per dot. Pros: holds up under any blur. Cons: a
      rewrite of the finder's main step, likely weeks.
 - **Meanwhile:** the finder is unchanged; the measuring tool is `python -m camera.cli diagnose`.
+- **Ready for the filming:** `make camera-devices`, `camera-snap`, `camera-record`, `camera-split` and
+  `camera-clean` (skill: `.claude/skills/camera-capture`). The first run asks you for camera access
+  once; nothing has been filmed yet.
 
 ## Social preview picture for the repo
 

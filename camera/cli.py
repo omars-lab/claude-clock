@@ -4,6 +4,11 @@
   diagnose --n N --seed S  which finder step missed, on a set synth already made and scored
   read   IMAGE --corners x1,y1,...,x4,y4   one read of one image, as JSON and a text picture
   find   IMAGE            find the screen in one image of the calibration frame
+  devices                 the cameras macOS lists, with the name and id to pick one by
+  snap   [--camera C] [--n 3]          a burst of pictures, into the state folder
+  record --seconds S [--camera C]      a video, into the state folder
+  split  VIDEO [--every-s 0.2]         one frame every so many seconds of a video
+  clean                   delete every picture and video the camera commands kept
 """
 from __future__ import annotations
 
@@ -65,6 +70,46 @@ def _diagnose(a) -> int:
     return 0
 
 
+def _devices(a) -> int:
+    from camera import capture
+    for c in capture.devices():
+        print(f'{c["index"]}  {c["name"]}  id {c["uid"]}')
+    return 0
+
+
+def _snap(a) -> int:
+    from pathlib import Path
+    from camera import capture
+    cam = capture.resolve(capture.devices(), a.camera)
+    for p in capture.snap(cam, a.n, Path(a.out) if a.out else None):
+        print(p)
+    return 0
+
+
+def _record(a) -> int:
+    from pathlib import Path
+    from camera import capture
+    cam = capture.resolve(capture.devices(), a.camera)
+    path, n, fps = capture.record(cam, a.seconds, Path(a.out) if a.out else None)
+    print(f"{path}  {n} frames at {fps:.1f} a second")
+    return 0
+
+
+def _split(a) -> int:
+    from pathlib import Path
+    from camera import capture
+    paths = capture.split(Path(a.video), a.every_s, Path(a.out) if a.out else None)
+    print(f"{len(paths)} frames in {paths[0].parent if paths else '-'}")
+    return 0 if paths else 1
+
+
+def _clean(a) -> int:
+    from camera import capture
+    gone = capture.clean()
+    print("removed: " + (", ".join(map(str, gone)) or "nothing was kept"))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m camera.cli", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -84,8 +129,23 @@ def main(argv=None) -> int:
     d.add_argument("--n", type=int, required=True)
     d.add_argument("--seed", type=int, required=True)
     d.add_argument("--workers", type=int, default=None)
+    sub.add_parser("devices", help="the cameras macOS lists, with the name and id to pick one by")
+    sn = sub.add_parser("snap", help="a burst of pictures from a camera, into the state folder")
+    sn.add_argument("--camera", help="a piece of the camera's name, or its id (see devices); needed when there is more than one")
+    sn.add_argument("--n", type=int, default=3)
+    sn.add_argument("--out", help="folder (default: camera/captures/snap-<time> in the state folder)")
+    rc = sub.add_parser("record", help="a video from a camera, into the state folder")
+    rc.add_argument("--seconds", type=float, required=True)
+    rc.add_argument("--camera")
+    rc.add_argument("--out", help="file (default: camera/captures/video-<time>.mp4 in the state folder)")
+    sp = sub.add_parser("split", help="one frame every so many seconds of a video")
+    sp.add_argument("video")
+    sp.add_argument("--every-s", type=float, default=0.2, help="seconds between kept frames; 0 keeps every frame")
+    sp.add_argument("--out", help="folder (default: <video>-frames beside the video)")
+    sub.add_parser("clean", help="delete every picture and video the camera commands kept")
     a = ap.parse_args(argv)
-    return {"synth": _synth, "read": _read, "find": _find, "diagnose": _diagnose}[a.cmd](a)
+    return {"clean": _clean, "synth": _synth, "read": _read, "find": _find, "diagnose": _diagnose, "devices": _devices,
+            "snap": _snap, "record": _record, "split": _split}[a.cmd](a)
 
 
 if __name__ == "__main__":

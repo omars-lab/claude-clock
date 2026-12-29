@@ -111,11 +111,29 @@ camera-test: ## The camera unit tests, then the 200-image scoring run (needs the
 	@$(CAMERA_RUN) pytest -q camera/tests
 	@$(CAMERA_RUN) python -m camera.cli synth --n 200 --seed 1
 
+camera-diagnose: ## Which finder step missed, on a set camera-synth already made (N, SEED as there)
+	@$(CAMERA_RUN) python -m camera.cli diagnose --n $(or $(N),2000) --seed $(or $(SEED),1)
+
+camera-devices: ## The cameras macOS lists, with the name and id to pick one by
+	@$(CAMERA_RUN) python -m camera.cli devices
+
+camera-snap: ## A burst of pictures (CAMERA=name or id, N=3) into the state folder; the first run asks for camera access
+	@$(CAMERA_RUN) python -m camera.cli snap --n $(or $(N),3) $(if $(CAMERA),--camera "$(CAMERA)")
+
+camera-record: ## A video of SECONDS (CAMERA=name or id) into the state folder
+	@$(CAMERA_RUN) python -m camera.cli record --seconds $(or $(SECONDS),$(error SECONDS=<n> is needed)) $(if $(CAMERA),--camera "$(CAMERA)")
+
+camera-split: ## One frame every EVERY seconds (default 0.2) of VIDEO=<file>
+	@$(CAMERA_RUN) python -m camera.cli split "$(or $(VIDEO),$(error VIDEO=<file> is needed))" --every-s $(or $(EVERY),0.2)
+
+camera-clean: ## Delete every picture and video the camera commands kept (camera/captures and camera/debug in the state folder)
+	@$(CAMERA_RUN) python -m camera.cli clean
+
 secret-scan: ## Scan the whole git history for secrets
 	@command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks is not installed: brew install gitleaks"; exit 1; }
 	@gitleaks git --redact --no-banner
 
-.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
+.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test camera-diagnose camera-devices camera-snap camera-record camera-split camera-clean userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
 
 # page-comments:begin
 .PHONY: comments

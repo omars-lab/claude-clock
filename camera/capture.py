@@ -1,0 +1,186 @@
+"""Take pictures and video from a Mac camera, and split a video into frames.
+
+Cameras are named by `system_profiler SPCameraDataType`, which gives each one's name and unique
+id but no OpenCV number. OpenCV numbers cameras by sorting them by unique id (its AVFoundation
+backend), so the number is worked out the same way here, every run, and a camera is chosen by its
+name or unique id, never by a number that can shift when an iPhone joins (design section 8).
+
+Privacy: a picture or video shows the room. Everything is written under the state folder
+(camera/captures/), outside the repo, and `make camera-clean` deletes it.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from lametric import state
+
+WARMUP_FRAMES = 15  # frames thrown away first, while the camera settles its exposure
+OPEN_FIX = ("If this is the first run, macOS has just asked for camera access: allow it for the app "
+            "that runs this command (System Settings > Privacy & Security > Camera), then run again; "
+            "the first run always fails. If access was refused, turn it on there, or run "
+            "`tccutil reset Camera` and run again. Otherwise another app may hold the camera.")
+
+
+def captures_dir() -> Path:
+    return state.state_dir() / "camera" / "captures"
+
+
+def _stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def parse_devices(profiler_json: str) -> list[dict]:
+    """The cameras in OpenCV's order: sorted by unique id, numbered from 0."""
+    rows = json.loads(profiler_json).get("SPCameraDataType", [])
+    cams = [{"name": r.get("_name", "?"), "uid": r.get("spcamera_unique-id", "")} for r in rows]
+    cams.sort(key=lambda c: c["uid"])
+    return [dict(c, index=i) for i, c in enumerate(cams)]
+
+
+def devices() -> list[dict]:
+    out = subprocess.run(["system_profiler", "SPCameraDataType", "-json"],
+                         capture_output=True, text=True, timeout=30, check=True).stdout
+    return parse_devices(out)
+
+
+def resolve(cams: list[dict], want: str | None) -> dict:
+    """Pick a camera by unique id, or by a piece of its name (case ignored). With none named,
+    the only camera there is. Anything unclear stops with the list of cameras."""
+    names = "; ".join(f'"{c["name"]}" (id {c["uid"]})' for c in cams) or "none"
+    if not cams:
+        raise SystemExit("ev=camera_none_found: macOS lists no camera (system_profiler SPCameraDataType). "
+                         "Connect one, or for an iPhone check Continuity Camera is on.")
+    if want is None:
+        if len(cams) == 1:
+            return cams[0]
+        raise SystemExit(f"ev=camera_choose: more than one camera; pick one with --camera NAME or ID. Cameras: {names}")
+    hit = [c for c in cams if c["uid"] == want] or [c for c in cams if want.lower() in c["name"].lower()]
+    if len(hit) != 1:
+        raise SystemExit(f'ev=camera_not_found: --camera "{want}" matches {len(hit)} cameras. Cameras: {names}')
+    return hit[0]
+
+
+def _open(cam: dict):
+    import cv2
+    state.log("camera_open_start", name=cam["name"], index=cam["index"])
+    cap = cv2.VideoCapture(cam["index"], cv2.CAP_AVFOUNDATION)
+    if not cap.isOpened():
+        state.log("camera_open_failed", name=cam["name"], index=cam["index"])
+        raise SystemExit(f'ev=camera_open_failed: could not open the camera "{cam["name"]}". {OPEN_FIX}')
+    state.log("camera_open_ok", name=cam["name"], index=cam["index"])
+    return cap
+
+
+def _frame(cap, cam: dict):
+    ok, img = cap.read()
+    if not ok or img is None:
+        state.log("camera_no_frames", name=cam["name"])
+        raise SystemExit(f'ev=camera_no_frames: the camera "{cam["name"]}" opened but gave no picture. {OPEN_FIX}')
+    return img
+
+
+def snap(cam: dict, n: int = 3, out_dir: Path | None = None) -> list[Path]:
+    """A burst of n pictures, after the camera settles. Returns the JPEG paths."""
+    import cv2
+    out = out_dir or captures_dir() / f"snap-{_stamp()}"
+    out.mkdir(parents=True, exist_ok=True)
+    cap = _open(cam)
+    try:
+        for _ in range(WARMUP_FRAMES):
+            _frame(cap, cam)
+        paths = []
+        for i in range(n):
+            p = out / f"{i:03d}.jpg"
+            cv2.imwrite(str(p), _frame(cap, cam), [cv2.IMWRITE_JPEG_QUALITY, 95])
+            paths.append(p)
+    finally:
+        cap.release()
+    state.log("camera_snap_done", name=cam["name"], n=n, dir=str(out))
+    return paths
+
+
+def record(cam: dict, seconds: float, out: Path | None = None) -> tuple[Path, int, float]:
+    """Record for `seconds` of wall time. Returns the video path, frames written and the measured
+    frame rate (a camera's stated rate is often wrong, so the file is written at the measured one)."""
+    import cv2
+    if seconds <= 0 or seconds > 600:
+        raise SystemExit("--seconds must be more than 0 and at most 600")
+    path = out or captures_dir() / f"video-{_stamp()}.mp4"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cap = _open(cam)
+    frames = []
+    try:
+        for _ in range(WARMUP_FRAMES):
+            _frame(cap, cam)
+        state.log("camera_record_start", name=cam["name"], seconds=seconds)
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < seconds:
+            frames.append(_frame(cap, cam))
+        took = time.monotonic() - t0
+    finally:
+        cap.release()
+    fps = len(frames) / took if took > 0 else 0.0
+    h, w = frames[0].shape[:2]
+    # mpeg4 takes a frame rate only as a fraction with a small denominator (at most 65535): round
+    # the measured rate to hundredths, and keep it between 1 and 240 a second
+    vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), min(240.0, max(1.0, round(fps, 2))), (w, h))
+    if not vw.isOpened():
+        raise SystemExit(f"ev=camera_write_failed: OpenCV cannot write {path} (mp4v)")
+    for f in frames:
+        vw.write(f)
+    vw.release()
+    state.log("camera_record_done", name=cam["name"], frames=len(frames), fps=round(fps, 1), path=str(path))
+    return path, len(frames), fps
+
+
+def split(video: Path, every_s: float = 0.2, out_dir: Path | None = None) -> list[Path]:
+    """Write one frame every `every_s` seconds of the video, by its own frame times.
+    every_s 0 keeps every frame."""
+    import cv2
+    cap = cv2.VideoCapture(str(video))
+    if not cap.isOpened():
+        raise SystemExit(f"ev=camera_split_unreadable: cannot read the video {video}")
+    fps = cap.get(cv2.CAP_PROP_FPS) or 0.0
+    if fps <= 0:
+        cap.release()
+        raise SystemExit(f"ev=camera_split_no_rate: the video {video} gives no frame rate")
+    out = out_dir or video.with_name(video.stem + "-frames")
+    out.mkdir(parents=True, exist_ok=True)
+    paths, k, next_t = [], 0, 0.0
+    try:
+        while True:
+            ok, img = cap.read()
+            if not ok:
+                break
+            t = k / fps
+            if t + 1e-9 >= next_t:
+                p = out / f"{len(paths):05d}-{t:08.3f}s.jpg"
+                cv2.imwrite(str(p), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+                paths.append(p)
+                next_t = t + every_s
+            k += 1
+    finally:
+        cap.release()
+    state.log("camera_split_done", video=str(video), frames_read=k, kept=len(paths), every_s=every_s)
+    return paths
+
+
+def clean() -> list[Path]:
+    """Delete what the camera commands kept: camera/captures and camera/debug in the state folder,
+    and nothing else. Returns the folders it removed."""
+    root = state.state_dir().resolve()
+    gone = []
+    for name in ("captures", "debug"):
+        d = (root / "camera" / name).resolve()
+        if d.parent != root / "camera" or d.is_symlink():
+            raise SystemExit(f"ev=camera_clean_refused: {d} is not the camera's own {name} folder")
+        if d.is_dir():
+            shutil.rmtree(d)
+            gone.append(d)
+    state.log("camera_clean", removed=len(gone))
+    return gone
