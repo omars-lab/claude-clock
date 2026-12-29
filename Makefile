@@ -99,11 +99,23 @@ pusher-status: ## Is the background pusher running? (pid, last exit code)
 pusher-remove: ## Stop the background pusher and delete its launch agent file
 	python3 scripts/pusher-agent.py --remove
 
+# The camera check (docs/design/camera-check.md). It needs OpenCV, so it has its own uv group and
+# is not part of `make test` or pre-push. The synthetic set and its scores go in the state folder
+# (CLAUDE_CLOCK_STATE/camera/synth), never in the repo.
+CAMERA_RUN := uv run --group camera --group dev
+
+camera-synth: ## Make the synthetic set (N=2000 images per mode, SEED=1) in the state folder and score it; fails on a missed target
+	@$(CAMERA_RUN) python -m camera.cli synth --n $(or $(N),2000) --seed $(or $(SEED),1)
+
+camera-test: ## The camera unit tests, then the 200-image scoring run (needs the camera group: uv sync --group camera)
+	@$(CAMERA_RUN) pytest -q camera/tests
+	@$(CAMERA_RUN) python -m camera.cli synth --n 200 --seed 1
+
 secret-scan: ## Scan the whole git history for secrets
 	@command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks is not installed: brew install gitleaks"; exit 1; }
 	@gitleaks git --redact --no-banner
 
-.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
+.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
 
 # page-comments:begin
 .PHONY: comments

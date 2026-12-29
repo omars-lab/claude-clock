@@ -11,6 +11,13 @@ dependencies = [
 lametric = "lametric.cli:main"
 
 [dependency-groups]
+# The camera check (docs/design/camera-check.md) only: not in the main install, so the `lametric`
+# command every session's hooks run stays small. Only one OpenCV package per environment: they all
+# share the `cv2` name. 4.x, not 5.x: the design and its sources are written against 4.x.
+camera = [
+    "numpy==2.5.5",
+    "opencv-python-headless==4.14.0.94",
+]
 dev = ["pytest==8.4.2"]
 
 [build-system]
@@ -19,3 +26,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["lametric"]
+
+[tool.pytest.ini_options]
+# `make test` runs these only. The camera tests (camera/tests/) need the camera group and run
+# with `make camera-test`; "." lets them import the camera package, which is not installed.
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,81 @@
+"""The camera check's command line: `python -m camera.cli <command>`.
+
+  synth  --n N --seed S   make the synthetic set in the state folder, score it, fail on a missed target
+  read   IMAGE --corners x1,y1,...,x4,y4   one read of one image, as JSON and a text picture
+  find   IMAGE            find the screen in one image of the calibration frame
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from lametric import state
+
+
+def _synth(a) -> int:
+    from camera import score
+    summary, text = score.run(a.seed, a.n, a.workers)
+    print(text)
+    print(f"\nsummary: {score.set_dir(a.seed, a.n) / 'summary.json'}")
+    bad = score.failed(summary)
+    if bad:
+        for line in bad:
+            print(line, file=sys.stderr)
+        print("A target is missed: see the breakdown above for which range is weak. Do not loosen the "
+              "target or narrow the range to pass (docs/design/camera-check.md, section 1).", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _image(path):
+    import cv2
+    img = cv2.imread(path, cv2.IMREAD_COLOR)
+    if img is None:
+        raise SystemExit(f"cannot read the image {path}: is it a PNG or JPEG file?")
+    return img
+
+
+def _read(a) -> int:
+    import numpy as np
+    from camera import grid
+    vals = [float(x) for x in a.corners.split(",")]
+    if len(vals) != 8:
+        raise SystemExit("--corners needs 8 numbers: x1,y1,x2,y2,x3,y3,x4,y4 (top-left, top-right, bottom-right, bottom-left)")
+    r = grid.read(_image(a.image), np.array(vals).reshape(4, 2), a.width)
+    for line in r.get("grid") or []:
+        print(line, file=sys.stderr)
+    out = {k: r.get(k) for k in ("state", "kind", "text", "fill", "icon", "grid", "cells_on", "ms")}
+    print(json.dumps(out, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
+    state.log("camera_read", state=r["state"], kind=r.get("kind"), cells_on=r.get("cells_on"), ms=round(r["ms"]))
+    return 0
+
+
+def _find(a) -> int:
+    from camera import find
+    f = find.find_screen(_image(a.image), a.width)
+    print(json.dumps({k: f.get(k) for k in ("state", "reason", "corners", "pitch")}))
+    return 0 if f["state"] == "found" else 1
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m camera.cli", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("synth", help="make and score the synthetic set")
+    s.add_argument("--n", type=int, default=2000, help="images per mode (find and read); the stress set is n/5 each")
+    s.add_argument("--seed", type=int, default=1)
+    s.add_argument("--workers", type=int, default=None, help="processes (default: every core)")
+    r = sub.add_parser("read", help="read one image from saved corners")
+    r.add_argument("image")
+    r.add_argument("--corners", required=True)
+    r.add_argument("--width", type=int, default=37)
+    f = sub.add_parser("find", help="find the screen in an image of the calibration frame")
+    f.add_argument("image")
+    f.add_argument("--width", type=int, default=37)
+    a = ap.parse_args(argv)
+    return {"synth": _synth, "read": _read, "find": _find}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
