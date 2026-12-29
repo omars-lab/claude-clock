@@ -15,20 +15,23 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
   are clipped to white. The real clock showed 20 to 30%, judged by eye; those pictures are not on
   this Mac.
 - **Options:**
-  1. **Measure the dip on more real pictures first (recommended).** Film the clock at the distances
-     and light the camera will really see, then set the made-up blur and gain so the dips match.
-     Keep the harder pictures as a stress set with no target. Pros: tuned to the real clock.
-     Cons: needs the clock back on the network (it is off) and a short filming session. Leads to:
-     the calibration mode and the camera command-line tool, both on the backlog.
+  1. **Measure the dip on more real pictures first (recommended).** Point the camera at the clock
+     showing its own clock face (no push needed, so the clock can stay off the network), take a few
+     snaps at the distances and light the camera will really see, and measure each with
+     `make camera-dip`. Then set the made-up blur and gain so the dips match, and keep the harder
+     pictures as a stress set with no target. Pros: tuned to the real clock. Cons: needs camera
+     access, granted once by you, and a few minutes of pointing the camera. Leads to: the
+     calibration mode, on the backlog.
   2. **Tie the made-up range to the dip now.** Drop pictures whose dip is under about 15%. Pros:
      quick. Cons: rests on one set of real pictures; could hide a failure the real camera will meet.
   3. **Make the finder work with no visible gap.** Find the screen from the outline of the lit
      areas and the solid icon, not from one peak per dot. Pros: holds up under any blur. Cons: a
      rewrite of the finder's main step, likely weeks.
 - **Meanwhile:** the finder is unchanged; the measuring tool is `python -m camera.cli diagnose`.
-- **Ready for the filming:** `make camera-devices`, `camera-snap`, `camera-record`, `camera-split` and
-  `camera-clean` (skill: `.claude/skills/camera-capture`). The first run asks you for camera access
-  once; nothing has been filmed yet.
+- **Ready for the filming:** `make camera-devices`, `camera-snap`, `camera-record`, `camera-split`,
+  `camera-dip` and `camera-clean` (skill: `.claude/skills/camera-capture`). The first run asks you
+  for camera access once. The real camera has never been opened, so the camera numbering with an
+  iPhone attached is unproven until then.
 
 ## Social preview picture for the repo
 

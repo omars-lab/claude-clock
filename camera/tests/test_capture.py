@@ -10,7 +10,7 @@ import pytest
 from camera import capture
 
 PROFILER = json.dumps({"SPCameraDataType": [
-    {"_name": "Omar's iPhone Camera", "spcamera_unique-id": "ZZ-PHONE"},
+    {"_name": "iPhone Camera", "spcamera_unique-id": "ZZ-PHONE"},
     {"_name": "MacBook Pro Camera", "spcamera_unique-id": "AA-BUILTIN"},
 ]})
 
@@ -33,6 +33,10 @@ def test_a_camera_is_picked_by_id_or_name_and_unclear_picks_stop():
     assert capture.resolve(cams[:1], None)["uid"] == "AA-BUILTIN"
 
 
+REAL_CAPTURE = cv2.VideoCapture
+EVENTS = []  # "r" for each frame read, "w" for each frame written, in order
+
+
 class FakeCam:
     """Frames whose brightness counts up, so a test can tell which ones were kept."""
     opened = True
@@ -45,6 +49,7 @@ class FakeCam:
 
     def read(self):
         time.sleep(1 / 30)  # a real camera's pace, so a recording holds a real number of frames
+        EVENTS.append("r")
         self.k += 1
         return True, np.full((48, 64, 3), self.k % 256, np.uint8)
 
@@ -87,7 +92,7 @@ def test_split_keeps_one_frame_per_step_of_video_time(tmp_state, tmp_path):
 def test_record_writes_a_video_that_split_can_read(tmp_state, fake_cam, tmp_path, monkeypatch):
     path, n, fps = capture.record(fake_cam, 0.3, tmp_path / "r.mp4")
     assert n > 0 and fps > 0
-    monkeypatch.undo()  # read the file back with the real reader
+    monkeypatch.setattr(cv2, "VideoCapture", REAL_CAPTURE)  # read the file back with the real reader
     assert len(capture.split(path, 0, tmp_path / "rf")) == n
 
 
@@ -100,3 +105,27 @@ def test_clean_removes_only_the_camera_captures(tmp_state):
     assert [p.name for p in capture.clean()] == ["captures"]
     assert not capture.captures_dir().exists() and keep.exists()
     assert capture.clean() == []
+
+
+def test_record_writes_each_frame_as_it_comes_not_all_at_the_end(tmp_state, fake_cam, tmp_path, monkeypatch):
+    real_writer = cv2.VideoWriter
+
+    class CountingWriter:
+        def __init__(self, *a):
+            self.w = real_writer(*a)
+
+        def isOpened(self):
+            return self.w.isOpened()
+
+        def write(self, f):
+            EVENTS.append("w")
+            self.w.write(f)
+
+        def release(self):
+            self.w.release()
+    monkeypatch.setattr(cv2, "VideoWriter", CountingWriter)
+    EVENTS.clear()
+    _, n, _ = capture.record(fake_cam, 1.5, tmp_path / "s.mp4")
+    assert n > capture.RATE_FRAMES
+    last_read = len(EVENTS) - 1 - EVENTS[::-1].index("r")
+    assert EVENTS.count("w") - EVENTS[:last_read].count("w") <= 1  # nothing waits for the end

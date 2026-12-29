@@ -9,6 +9,7 @@
   record --seconds S [--camera C]      a video, into the state folder
   split  VIDEO [--every-s 0.2]         one frame every so many seconds of a video
   clean                   delete every picture and video the camera commands kept
+  dip    IMAGE --corners ...           the dip between lit neighbours on a real picture
 """
 from __future__ import annotations
 
@@ -103,6 +104,18 @@ def _split(a) -> int:
     return 0 if paths else 1
 
 
+def _dip(a) -> int:
+    import numpy as np
+    from camera import diagnose
+    vals = [float(x) for x in a.corners.split(",")]
+    if len(vals) != 8:
+        raise SystemExit("--corners needs 8 numbers: x1,y1,x2,y2,x3,y3,x4,y4 (top-left, top-right, bottom-right, bottom-left)")
+    out = diagnose.real_dip(_image(a.image), np.array(vals).reshape(4, 2), a.width)
+    print(json.dumps(out))
+    state.log("camera_dip", dip=None if out["dip"] is None else round(out["dip"], 3), clipped=out["clipped"], pairs=out["pairs"])
+    return 0
+
+
 def _clean(a) -> int:
     from camera import capture
     gone = capture.clean()
@@ -143,8 +156,12 @@ def main(argv=None) -> int:
     sp.add_argument("--every-s", type=float, default=0.2, help="seconds between kept frames; 0 keeps every frame")
     sp.add_argument("--out", help="folder (default: <video>-frames beside the video)")
     sub.add_parser("clean", help="delete every picture and video the camera commands kept")
+    dp = sub.add_parser("dip", help="the dip between lit neighbours on a real picture, from its corners")
+    dp.add_argument("image")
+    dp.add_argument("--corners", required=True)
+    dp.add_argument("--width", type=int, default=37)
     a = ap.parse_args(argv)
-    return {"clean": _clean, "synth": _synth, "read": _read, "find": _find, "diagnose": _diagnose, "devices": _devices,
+    return {"clean": _clean, "dip": _dip, "synth": _synth, "read": _read, "find": _find, "diagnose": _diagnose, "devices": _devices,
             "snap": _snap, "record": _record, "split": _split}[a.cmd](a)
 
 

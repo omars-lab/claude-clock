@@ -36,6 +36,43 @@ def _bin(x: float) -> str:
     return "other"
 
 
+def measure_dip(g: np.ndarray, H: np.ndarray, on: np.ndarray) -> tuple[float | None, bool, int]:
+    """The dip: how much dimmer the gap between two lit side-by-side neighbours is than their
+    centres, on the raw picture (g: brightest channel, 0 to 1; H: grid units to pixels; on: the
+    lit cells). Returns the dip (None with no lit pair), whether the lit centres are clipped to
+    white, and how many lit pairs it used. The same sampler serves made-up and real pictures."""
+    from camera import synth
+    W = on.shape[1]
+    rr, cc = np.nonzero(on)
+    pairs = [(r, c) for r, c in zip(rr, cc) if c + 1 < W and on[r, c + 1]]
+    if not pairs:
+        return None, False, 0
+    cen = synth.apply_h(H, np.array([[c + 0.5, r + 0.5] for r, c in pairs] + [[c + 1.5, r + 0.5] for r, c in pairs]))
+    gap = synth.apply_h(H, np.array([[c + 1.0, r + 0.5] for r, c in pairs]))
+
+    def at(xy):
+        xs = np.clip(np.round(xy[:, 0]).astype(int), 0, g.shape[1] - 1)
+        ys = np.clip(np.round(xy[:, 1]).astype(int), 0, g.shape[0] - 1)
+        return g[ys, xs]
+    c_lvl = float(np.median(at(cen)))
+    clipped = c_lvl >= 0.98  # the lit centres sit at white: the camera clipped them
+    dip = 1.0 - float(np.median(at(gap))) / c_lvl if c_lvl > 1e-3 else None
+    return dip, clipped, len(pairs)
+
+
+def real_dip(img: np.ndarray, corners: np.ndarray, W: int = 37) -> dict:
+    """The dip on a real picture, from its saved corners: the grid reader says which cells are lit."""
+    from camera import grid
+    r = grid.read(img, corners, W)
+    on = r.get("on")
+    if on is None or not np.asarray(on).any():
+        raise SystemExit(f"ev=dip_no_lit_cells state={r.get('state')}: the reader found no lit cells; "
+                         "check the corners, and that the clock shows text or the calibration frame")
+    g = img.max(axis=2).astype(np.float32) / 255.0
+    dip, clipped, n = measure_dip(g, grid.grid_h(np.asarray(corners, np.float32), W), np.asarray(on, bool))
+    return {"dip": dip, "clipped": clipped, "pairs": n, "cells_on": int(np.asarray(on).sum())}
+
+
 def _med(xs) -> float:
     xs = [x for x in xs if x is not None]
     return float(np.median(xs)) if xs else math.nan
@@ -66,22 +103,7 @@ def _one(args) -> dict:
         counts.append(int((d < 0.5).sum()))
         if len(d) and d.min() < 0.5:
             offs.append(float(d.min()))
-    # The dip: how much dimmer the gap between two lit side-by-side neighbours is than their
-    # centres, on the raw picture. The real clock showed 20 to 30% (2026-12-28 pictures).
-    pairs = [(r, c) for r, c in zip(rr, cc) if c + 1 < W and on[r, c + 1]]
-    dip, clipped = None, False
-    if pairs:
-        cen = synth.apply_h(H, np.array([[c + 0.5, r + 0.5] for r, c in pairs] + [[c + 1.5, r + 0.5] for r, c in pairs]))
-        gap = synth.apply_h(H, np.array([[c + 1.0, r + 0.5] for r, c in pairs]))
-
-        def at(xy):
-            xs = np.clip(np.round(xy[:, 0]).astype(int), 0, g.shape[1] - 1)
-            ys = np.clip(np.round(xy[:, 1]).astype(int), 0, g.shape[0] - 1)
-            return g[ys, xs]
-        c_lvl = float(np.median(at(cen)))
-        clipped = c_lvl >= 0.98  # the lit centres sit at white: the camera clipped them
-        if c_lvl > 1e-3:
-            dip = 1.0 - float(np.median(at(gap))) / c_lvl
+    dip, clipped, _ = measure_dip(g, H, on)
     lat = find.lattice(g, W)
     # the fitted grid's own cell size, not lat["pitch"], which is only the search scale's rung
     p_fit = None if lat is None else synth.local_pitch(lat["H"], tuple((lat["lo"] + lat["hi"]) / 2))

@@ -27,6 +27,7 @@ goes in the state folder (`camera/captures/`, outside the repo), never in git.
 | `make camera-snap CAMERA=<name or id> N=3` | Waits 15 frames for exposure to settle, then saves a burst of N JPEGs | A still of a frame on the clock; a burst evens out LED flicker |
 | `make camera-record SECONDS=20 CAMERA=<name or id>` | Records a video at the camera's measured frame rate | Watching frames change, or a scrolling text |
 | `make camera-split VIDEO=<file> EVERY=0.2` | Saves one frame every EVERY seconds of the video (0 keeps every frame) | Turning a video into pictures for `camera.cli find` / `read` |
+| `make camera-dip IMAGE=<jpg> CORNERS=x1,y1,...,x4,y4` | The dip between lit side-by-side pixels on a real picture, with the same sampler `diagnose` uses on made-up ones; also says if the lit pixels are clipped to white | After a snap of the clock showing text (its own clock face is enough, no push needed). The corners are the screen's outer corners, top-left first, clockwise; read them off the picture |
 | `make camera-diagnose N=500 SEED=5` | Which finder step missed on a scored synthetic set, and the dip between lit pixels | Comparing the made-up pictures with real ones |
 | `make camera-clean` | Deletes `camera/captures` and `camera/debug` in the state folder, nothing else | When the pictures are no longer needed |
 

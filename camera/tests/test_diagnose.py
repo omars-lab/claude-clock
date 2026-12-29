@@ -35,6 +35,18 @@ def test_heavy_blur_on_a_thin_gap_takes_the_dip_away(tmp_path):
     assert d_blur < 0.2
 
 
+def test_a_real_picture_dip_from_its_corners_matches_the_made_up_measure(tmp_path):
+    import cv2
+    import numpy as np
+    path, truth = _picture(tmp_path, "real")
+    img = cv2.imread(path + ".jpg")
+    W = truth["W"]
+    corners = synth.apply_h(np.array(truth["H"]), np.array([[0, 0], [W, 0], [W, 8], [0, 8]], float))
+    r = diagnose.real_dip(img, corners, W)
+    assert r["pairs"] > 0
+    assert abs(r["dip"] - diagnose._one((path,))["dip"]) < 0.05
+
+
 def test_a_missing_summary_names_the_command_that_makes_it(tmp_state):
     with pytest.raises(SystemExit, match="camera.cli synth --n 7 --seed 3"):
         diagnose.run(3, 7)

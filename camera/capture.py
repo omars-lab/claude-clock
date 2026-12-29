@@ -104,38 +104,48 @@ def snap(cam: dict, n: int = 3, out_dir: Path | None = None) -> list[Path]:
     return paths
 
 
+RATE_FRAMES = 20  # frames timed after warm-up to learn the camera's real rate
+
+
 def record(cam: dict, seconds: float, out: Path | None = None) -> tuple[Path, int, float]:
-    """Record for `seconds` of wall time. Returns the video path, frames written and the measured
-    frame rate (a camera's stated rate is often wrong, so the file is written at the measured one)."""
+    """Record for `seconds` of wall time, writing each frame as it comes (a minute of 1080p held in
+    memory would be gigabytes). The file's frame rate is the one measured over the first frames,
+    since a camera's stated rate is often wrong. Returns the path, frames written and that rate."""
     import cv2
     if seconds <= 0 or seconds > 600:
         raise SystemExit("--seconds must be more than 0 and at most 600")
     path = out or captures_dir() / f"video-{_stamp()}.mp4"
     path.parent.mkdir(parents=True, exist_ok=True)
     cap = _open(cam)
-    frames = []
+    vw, n = None, 0
     try:
         for _ in range(WARMUP_FRAMES):
             _frame(cap, cam)
-        state.log("camera_record_start", name=cam["name"], seconds=seconds)
-        t0 = time.monotonic()
+        t_rate = time.monotonic()
+        first = [_frame(cap, cam) for _ in range(RATE_FRAMES)]
+        took = time.monotonic() - t_rate
+        fps = RATE_FRAMES / took if took > 0 else 30.0
+        h, w = first[0].shape[:2]
+        # mpeg4 takes a frame rate only as a fraction with a small denominator (at most 65535): round
+        # the measured rate to hundredths, and keep it between 1 and 240 a second
+        vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), min(240.0, max(1.0, round(fps, 2))), (w, h))
+        if not vw.isOpened():
+            raise SystemExit(f"ev=camera_write_failed: OpenCV cannot write {path} (mp4v)")
+        state.log("camera_record_start", name=cam["name"], seconds=seconds, fps=round(fps, 1))
+        for f in first:
+            vw.write(f)
+        n = len(first)
+        del first
+        t0 = t_rate
         while time.monotonic() - t0 < seconds:
-            frames.append(_frame(cap, cam))
-        took = time.monotonic() - t0
+            vw.write(_frame(cap, cam))
+            n += 1
     finally:
         cap.release()
-    fps = len(frames) / took if took > 0 else 0.0
-    h, w = frames[0].shape[:2]
-    # mpeg4 takes a frame rate only as a fraction with a small denominator (at most 65535): round
-    # the measured rate to hundredths, and keep it between 1 and 240 a second
-    vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), min(240.0, max(1.0, round(fps, 2))), (w, h))
-    if not vw.isOpened():
-        raise SystemExit(f"ev=camera_write_failed: OpenCV cannot write {path} (mp4v)")
-    for f in frames:
-        vw.write(f)
-    vw.release()
-    state.log("camera_record_done", name=cam["name"], frames=len(frames), fps=round(fps, 1), path=str(path))
-    return path, len(frames), fps
+        if vw is not None:
+            vw.release()
+    state.log("camera_record_done", name=cam["name"], frames=n, fps=round(fps, 1), path=str(path))
+    return path, n, fps
 
 
 def split(video: Path, every_s: float = 0.2, out_dir: Path | None = None) -> list[Path]:

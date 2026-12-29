@@ -126,6 +126,9 @@ camera-record: ## A video of SECONDS (CAMERA=name or id) into the state folder
 camera-split: ## One frame every EVERY seconds (default 0.2) of VIDEO=<file>
 	@$(CAMERA_RUN) python -m camera.cli split "$(or $(VIDEO),$(error VIDEO=<file> is needed))" --every-s $(or $(EVERY),0.2)
 
+camera-dip: ## The dip between lit neighbours on a real picture: IMAGE=<file> CORNERS=x1,y1,...,x4,y4
+	@$(CAMERA_RUN) python -m camera.cli dip "$(or $(IMAGE),$(error IMAGE=<file> is needed))" --corners "$(or $(CORNERS),$(error CORNERS=x1,y1,x2,y2,x3,y3,x4,y4 is needed))"
+
 camera-clean: ## Delete every picture and video the camera commands kept (camera/captures and camera/debug in the state folder)
 	@$(CAMERA_RUN) python -m camera.cli clean
 
@@ -133,7 +136,7 @@ secret-scan: ## Scan the whole git history for secrets
 	@command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks is not installed: brew install gitleaks"; exit 1; }
 	@gitleaks git --redact --no-banner
 
-.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test camera-diagnose camera-devices camera-snap camera-record camera-split camera-clean userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
+.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test camera-diagnose camera-devices camera-snap camera-record camera-split camera-dip camera-clean userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
 
 # page-comments:begin
 .PHONY: comments
