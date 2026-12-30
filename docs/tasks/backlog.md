@@ -39,10 +39,6 @@ later work.
   `uv tool install --editable` in a claude-clock clone, or its hooks fail quietly. Waits on the
   owner's hands on the Studio. Re-clone claude-clock there too: a clone on another Mac still has `origin` pointing at what is
   now the public repo.
-- **Memory notes in a public repo:** `.claude/memories/` is tracked, so a note a session writes
-  would be committed. Read each new note before committing, or ignore the notes and keep only
-  `MEMORY.md`.
-- **Move the `clock.bytesofpurpose.com` host into `.env`**, as endpoints should be.
 - **Apply the hooks installer.** Waits on the owner: `~/.claude/settings.json` is a link into the
   public workspace repo, so where the hooks live is his call.
 - **No 5-hour window from the status line (checked 2026-12-25):** Claude Code's status line sends
@@ -70,7 +66,10 @@ later work.
   limit-first frames.** Before the Worker goes live, have the Mac send built frames (one home for
   the reel) or port the reel to it. Its test "the Python snap() gives the same frames as
   frames.build" then needs reworking.
-- **Deploy the Worker.** Waits on the Cloudflare token setup (private-site) and a D1 database. At
+- **Deploy the Worker.** With it, move the `clock.bytesofpurpose.com` host into `.env`: it is in
+  about 13 places, including `wrangler.toml` and the firewall rule, which would then be generated,
+  and a test pins it. Not worth doing alone (the name is already public).
+  The deploy waits on the Cloudflare token setup (private-site) and a D1 database. At
   deploy, check that wrangler bundles the `.ts` imports.
 - **Delivery design follow-ups** (`docs/design/delivery-options.md`): resend every minute while a
   reset countdown is live; the Worker is one user deep (no per-user filter, shared cache key,

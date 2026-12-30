@@ -32,7 +32,8 @@ Written as if public: no secrets, no personal details, no device IPs, no account
   only call `make pre-commit` and `make pre-push`.
 - Every commit is scanned for secrets with gitleaks. A SessionStart hook switches the hooks on
   (`.claude/hooks/ensure-git-hooks.sh`); run `make install-hooks` after a fresh clone.
-- Plans go in `.claude/plans/`, memory in `.claude/memories/`. Both are committed.
+- Plans go in `.claude/plans/` (committed). Memory goes in `.claude/memories/`, which git ignores:
+  the repo is public, and a session's notes can hold personal details. Each Mac keeps its own.
 - Published pages are listed in `artifact.md`. Add a row when you publish a new one.
 - The clock's address and device key go in `.env` (dotenvx-encrypted, gitignored):
   `LAMETRIC_HOST`, `LAMETRIC_API_KEY` (owner, 2026-12-26: "add to dotenvx .env file"). At run time
