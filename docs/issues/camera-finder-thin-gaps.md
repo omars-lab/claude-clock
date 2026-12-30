@@ -104,6 +104,20 @@ were read off the picture by eye. The pictures stay in the state folder; none is
   solid 8x8 icon, or the grid runs off the picture), so the sweep can only find corners itself
   while the calibration frame is showing.
 
+**The calibration frame on the real clock (2026-12-30, the owner's yes).**
+
+- **The finder places the screen on the real clock** when it shows the calibration frame: two
+  pictures, both `found`, corners within about 8 px of each other (pixel step about 29 px), at
+  automatic brightness. The gaps between lit pixels show clearly on the solid icon and the 8s.
+- **A base64 PNG icon is dropped.** The My Data (DIY) app answers "ok" to it and keeps showing the
+  old frames. A base64 GIF, as the usage icons use, works.
+- **The clock rotates to its next app within seconds.** It has a second app ("Motivational Bytes")
+  and the pictures of three sweeps caught the usage reel, not the calibration frame, even with My
+  Data brought to the front: the camera takes about 25 seconds to open and warm up. The sweep now
+  shows the frame after the camera is warm, 1.5 seconds before the pictures. Not yet run.
+- **Auto mode keeps a brightness too.** Restoring only the mode left the stored value at 5 (the
+  clock was put back to 75 by hand, read back). The restore now sets both.
+
 **What changed in the sweep after this run.** The finder fails where the dip is small, which is
 every level above the dimmest. So the sweep now finds the corners once at the dimmest level
 before the levels and once after, and measures every level on those corners. If the two finds

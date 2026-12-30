@@ -85,8 +85,14 @@ def _frame(cap, cam: dict):
     return img
 
 
-def snap(cam: dict, n: int = 3, out_dir: Path | None = None) -> list[Path]:
-    """A burst of n pictures, after the camera settles. Returns the JPEG paths."""
+READY_S = 1.5  # seconds of frames dropped after ready(), for the clock to draw what it was sent
+
+
+def snap(cam: dict, n: int = 3, out_dir: Path | None = None, ready=None) -> list[Path]:
+    """A burst of n pictures, after the camera settles. ready(), if given, runs once the camera is
+    open and warm, just before the pictures: opening and warming take many seconds, and the clock
+    rotates to its next app meanwhile (2026-12-30), so what the pictures must show is sent then.
+    Returns the JPEG paths."""
     import cv2
     out = out_dir or captures_dir() / f"snap-{_stamp()}"
     out.mkdir(parents=True, exist_ok=True)
@@ -94,6 +100,11 @@ def snap(cam: dict, n: int = 3, out_dir: Path | None = None) -> list[Path]:
     try:
         for _ in range(WARMUP_FRAMES):
             _frame(cap, cam)
+        if ready is not None:
+            ready()
+            t_end = time.monotonic() + READY_S
+            while time.monotonic() < t_end:  # keep reading so the pictures are fresh, not buffered
+                _frame(cap, cam)
         paths = []
         for i in range(n):
             p = out / f"{i:03d}.jpg"
@@ -330,8 +341,7 @@ def sweep(cam: dict, levels: list[int], corners=None, n: int = 3, W: int = 37, d
     with shown as show, clock_brightness(device, settle_s) as set_level:
         def burst(lvl, name):
             set_level(lvl)
-            show()
-            return snap(cam, n, root / name)
+            return snap(cam, n, root / name, ready=show)
 
         start = _found_corners(burst(lo, "find-before"), W)
         if start is None and corners is None:

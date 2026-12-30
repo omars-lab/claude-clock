@@ -71,6 +71,15 @@ def test_snap_skips_the_settling_frames_and_saves_the_burst(tmp_state, fake_cam,
     assert abs(int(first.mean()) - (capture.WARMUP_FRAMES + 1)) <= 2
 
 
+def test_ready_runs_once_the_camera_is_warm_and_the_pictures_come_after_it(tmp_state, fake_cam, tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "READY_S", 0.2)
+    EVENTS.clear()
+    seen = []
+    paths = capture.snap(fake_cam, 1, tmp_path / "s", ready=lambda: seen.append(EVENTS.count("r")))
+    assert seen == [capture.WARMUP_FRAMES]  # after the warm-up, before any picture
+    assert int(cv2.imread(str(paths[0])).mean()) > capture.WARMUP_FRAMES + 2  # frames after ready()
+
+
 def test_a_camera_that_will_not_open_names_the_fix(tmp_state, fake_cam, tmp_path):
     FakeCam.opened = False
     with pytest.raises(SystemExit, match="Privacy & Security > Camera"):
@@ -238,7 +247,9 @@ def _sweep_setup(monkeypatch, tmp_path, found):
     from camera import diagnose
     shots = iter(range(1000))
 
-    def fake_snap(cam, n, out_dir):
+    def fake_snap(cam, n, out_dir, ready=None):
+        if ready is not None:
+            ready()
         out_dir.mkdir(parents=True, exist_ok=True)
         paths = []
         for _ in range(n):
