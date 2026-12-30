@@ -129,3 +129,39 @@ def test_record_writes_each_frame_as_it_comes_not_all_at_the_end(tmp_state, fake
     assert n > capture.RATE_FRAMES
     last_read = len(EVENTS) - 1 - EVENTS[::-1].index("r")
     assert EVENTS.count("w") - EVENTS[:last_read].count("w") <= 1  # nothing waits for the end
+
+
+class FakeDevice:
+    def __init__(self, mode="auto", level=75, fail_restore=False):
+        self.calls, self.mode, self.level, self.fail_restore = [], mode, level, fail_restore
+
+    def display(self):
+        return {"brightness_mode": self.mode, "brightness": self.level}
+
+    def set_display(self, brightness=None, mode=None):
+        if self.fail_restore and (mode == "auto" or len(self.calls) > 0):
+            raise OSError("clock went away")
+        self.calls.append((brightness, mode))
+
+
+def test_the_clock_goes_back_to_auto_even_when_the_work_fails(tmp_state):
+    dev = FakeDevice()
+    with pytest.raises(RuntimeError):
+        with capture.clock_brightness(dev, settle_s=0) as set_level:
+            set_level(20)
+            raise RuntimeError("camera fell over")
+    assert dev.calls == [(20, "manual"), (None, "auto")]
+
+
+def test_a_manual_clock_goes_back_to_its_own_level(tmp_state):
+    dev = FakeDevice(mode="manual", level=40)
+    with capture.clock_brightness(dev, settle_s=0) as set_level:
+        set_level(10)
+    assert dev.calls == [(10, "manual"), (40, "manual")]
+
+
+def test_a_failed_restore_says_how_to_put_the_clock_back(tmp_state):
+    dev = FakeDevice(fail_restore=True)
+    with pytest.raises(SystemExit, match='restore_failed.*mode="auto"'):
+        with capture.clock_brightness(dev, settle_s=0) as set_level:
+            set_level(20)

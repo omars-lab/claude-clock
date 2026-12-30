@@ -28,10 +28,18 @@ goes in the state folder (`camera/captures/`, outside the repo), never in git.
 | `make camera-record SECONDS=20 CAMERA=<name or id>` | Records a video at the camera's measured frame rate | Watching frames change, or a scrolling text |
 | `make camera-split VIDEO=<file> EVERY=0.2` | Saves one frame every EVERY seconds of the video (0 keeps every frame) | Turning a video into pictures for `camera.cli find` / `read` |
 | `make camera-dip IMAGE=<jpg> CORNERS=x1,y1,...,x4,y4` | The dip between lit side-by-side pixels on a real picture, with the same sampler `diagnose` uses on made-up ones; also says if the lit pixels are clipped to white | After a snap of the clock showing text (its own clock face is enough, no push needed). The corners are the screen's outer corners, top-left first, clockwise; read them off the picture |
+| `python -m camera.cli snap --dim 20 --camera <name>` | A burst with the clock dimmed to a manual brightness; the clock always goes back to its own brightness and mode after, even on an error | When the lit pixels come out clipped to white |
+| `python -m camera.cli sweep --levels 5,10,20,40,75 --camera <name> [--corners ...]` | At each clock brightness: a burst, the corners (the finder's, else the ones given), and the dip; then the clock goes back | Choosing the brightness the camera reads at. Keep the camera still and the whole clock in view: the corners only fit while the view does not move |
 | `make camera-diagnose N=500 SEED=5` | Which finder step missed on a scored synthetic set, and the dip between lit pixels | Comparing the made-up pictures with real ones |
 | `make camera-clean` | Deletes `camera/captures` and `camera/debug` in the state folder, nothing else | When the pictures are no longer needed |
 
 All of them run `python -m camera.cli <command>`; `--help` on each gives the flags.
+
+## Changing the clock
+
+`--dim` and `sweep` change the live clock's brightness for a few seconds. Ask the owner the first
+time in a session. The log shows `ev=clock_display_saved` and `ev=clock_display_restored`; an
+`ev=clock_display_restore_failed` line names the command that puts it back.
 
 ## Privacy
 

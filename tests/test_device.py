@@ -105,6 +105,20 @@ def test_apps_and_next(clock):
         ("GET", "/api/v2/device/apps"), ("PUT", "/api/v2/device/apps/next")]
 
 
+def test_display_read_and_set(clock):
+    device.display(cfg=cfg(), base_url=clock.url)
+    device.set_display(20, "manual", cfg=cfg(), base_url=clock.url)
+    device.set_display(mode="auto", cfg=cfg(), base_url=clock.url)
+    assert [(r["method"], r["path"], r["body"]) for r in clock.requests] == [
+        ("GET", "/api/v2/device/display", None),
+        ("PUT", "/api/v2/device/display", {"brightness": 20, "brightness_mode": "manual"}),
+        ("PUT", "/api/v2/device/display", {"brightness_mode": "auto"})]
+    with pytest.raises(ValueError):
+        device.set_display(120, cfg=cfg(), base_url=clock.url)
+    with pytest.raises(ValueError):
+        device.set_display(cfg=cfg(), base_url=clock.url)
+
+
 def test_push_sends_token_and_frames(clock):
     frames = [{"icon": "a76391", "text": "5h 42%"},
               {"icon": "a76391", "goalData": {"start": 0, "current": 42, "end": 100, "unit": "%"}}]

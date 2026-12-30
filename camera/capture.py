@@ -14,6 +14,7 @@ import json
 import shutil
 import subprocess
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -194,3 +195,72 @@ def clean() -> list[Path]:
             gone.append(d)
     state.log("camera_clean", removed=len(gone))
     return gone
+
+
+SETTLE_S = 2.0  # seconds after a brightness change, for the clock and the camera's exposure to settle
+
+
+@contextmanager
+def clock_brightness(device=None, settle_s: float = SETTLE_S):
+    """Yields set(level): the clock's brightness to manual at that level. On the way out, always,
+    even after an error, the clock goes back to the brightness and mode it had before."""
+    if device is None:
+        from lametric import device
+    before = device.display()
+    mode, level = before.get("brightness_mode"), before.get("brightness")
+    if mode not in ("auto", "manual") or not isinstance(level, int):
+        raise SystemExit(f"ev=clock_display_unreadable: the clock reported mode={mode!r} brightness={level!r}")
+    state.log("clock_display_saved", mode=mode, brightness=level)
+
+    def set_level(n: int) -> None:
+        device.set_display(n, "manual")
+        state.log("clock_display_set", brightness=n)
+        time.sleep(settle_s)
+    try:
+        yield set_level
+    finally:
+        try:
+            if mode == "auto":
+                device.set_display(mode="auto")
+            else:
+                device.set_display(level, "manual")
+            state.log("clock_display_restored", mode=mode, brightness=level)
+        except Exception as e:  # the clock must not stay dim without anyone knowing
+            state.log("clock_display_restore_failed", err=type(e).__name__)
+            raise SystemExit(f"ev=clock_display_restore_failed: the clock is left at manual brightness. "
+                             f"Put it back with: python -c 'from lametric import device; "
+                             f"device.set_display({'mode=\"auto\"' if mode == 'auto' else f'{level}, \"manual\"'})'") from e
+
+
+def sweep(cam: dict, levels: list[int], corners=None, n: int = 3, W: int = 37, device=None,
+          settle_s: float = SETTLE_S) -> list[dict]:
+    """At each clock brightness: a burst, the screen's corners (found, else the ones given), and the
+    dip between lit neighbours. The clock's brightness is put back at the end."""
+    import cv2
+    import numpy as np
+    from camera import diagnose, find
+    root = captures_dir() / f"sweep-{_stamp()}"
+    rows = []
+    with clock_brightness(device, settle_s) as set_level:
+        for lvl in levels:
+            set_level(lvl)
+            pics = snap(cam, n, root / f"brightness-{lvl:03d}")
+            dips, how = [], set()
+            for p in pics:
+                img = cv2.imread(str(p))
+                f = find.find_screen(img, W)
+                c = np.array(f["corners"]) if f["state"] == "found" else (None if corners is None else np.asarray(corners))
+                how.add("found" if f["state"] == "found" else ("given" if corners is not None else f["state"]))
+                if c is not None:
+                    try:
+                        dips.append(diagnose.real_dip(img, c, W))
+                    except SystemExit as e:
+                        how.add(str(e).split(":", 1)[0])
+            ok = [d for d in dips if d["dip"] is not None]
+            row = {"brightness": lvl, "pictures": len(pics), "corners": ",".join(sorted(how)),
+                   "dip": float(np.median([d["dip"] for d in ok])) if ok else None,
+                   "clipped": sum(d["clipped"] for d in ok), "dir": str(root / f"brightness-{lvl:03d}")}
+            state.log("camera_sweep_level", brightness=lvl, dip=None if row["dip"] is None else round(row["dip"], 3),
+                      clipped=row["clipped"], corners=row["corners"])
+            rows.append(row)
+    return rows

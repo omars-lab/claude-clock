@@ -267,6 +267,31 @@ def next_app(*, cfg: Config | None = None, base_url: str | None = None, opener=N
                         opener=opener, timeout=timeout)
 
 
+def display(*, cfg: Config | None = None, base_url: str | None = None, opener=None,
+            timeout: float = DEFAULT_TIMEOUT) -> dict:
+    """GET /api/v2/device/display: brightness, its mode (auto or manual), limits and screensaver."""
+    return _device_call("GET", "/api/v2/device/display", cfg=cfg, base_url=base_url, opener=opener,
+                        timeout=timeout)
+
+
+def set_display(brightness: int | None = None, mode: str | None = None, *, cfg: Config | None = None,
+                base_url: str | None = None, opener=None, timeout: float = DEFAULT_TIMEOUT) -> dict:
+    """PUT /api/v2/device/display: set the brightness (0 to 100) and/or its mode ("auto" or "manual")."""
+    body: dict = {}
+    if brightness is not None:
+        if not 0 <= brightness <= 100:
+            raise ValueError(f"brightness must be 0 to 100, got {brightness}")
+        body["brightness"] = int(brightness)
+    if mode is not None:
+        if mode not in ("auto", "manual"):
+            raise ValueError(f'mode must be "auto" or "manual", got {mode!r}')
+        body["brightness_mode"] = mode
+    if not body:
+        raise ValueError("set_display needs a brightness or a mode")
+    return _device_call("PUT", "/api/v2/device/display", body, cfg=cfg, base_url=base_url,
+                        opener=opener, timeout=timeout)
+
+
 DIY_PACKAGE = "com.lametric.diy.devwidget"  # LaMetric's own My Data (DIY) app
 
 

@@ -66,16 +66,27 @@ def measure_dip(g: np.ndarray, H: np.ndarray, on: np.ndarray) -> tuple[float | N
 
 
 def real_dip(img: np.ndarray, corners: np.ndarray, W: int = 37) -> dict:
-    """The dip on a real picture, from its saved corners: the grid reader says which cells are lit."""
-    from camera import grid
-    r = grid.read(img, corners, W)
-    on = r.get("on")
-    if on is None or not np.asarray(on).any():
-        raise SystemExit(f"ev=dip_no_lit_cells state={r.get('state')}: the reader found no lit cells; "
-                         "check the corners, and that the clock shows text or the calibration frame")
+    """The dip on a real picture, from its saved corners. Which cells are lit is decided here, not by
+    the grid reader (whose blank and glare checks are for reading, not measuring): the brightness at
+    each cell centre, split into lit and dark by Otsu's threshold."""
+    import cv2
+    from camera import grid, synth
     g = img.max(axis=2).astype(np.float32) / 255.0
-    dip, clipped, n = measure_dip(g, grid.grid_h(np.asarray(corners, np.float32), W), np.asarray(on, bool))
-    return {"dip": dip, "clipped": clipped, "pairs": n, "cells_on": int(np.asarray(on).sum())}
+    H = grid.grid_h(np.asarray(corners, np.float32), W)
+    rr, cc = np.mgrid[0:8, 0:W]
+    xy = synth.apply_h(H, np.c_[cc.ravel() + 0.5, rr.ravel() + 0.5])
+    xs = np.clip(np.round(xy[:, 0]).astype(int), 0, g.shape[1] - 1)
+    ys = np.clip(np.round(xy[:, 1]).astype(int), 0, g.shape[0] - 1)
+    v = (g[ys, xs] * 255).astype(np.uint8)
+    thr, _ = cv2.threshold(v.reshape(1, -1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    on = (v > thr).reshape(8, W)
+    lit, dark = v[on.ravel()], v[~on.ravel()]
+    if not on.any() or not len(dark) or float(np.median(lit)) < float(np.median(dark)) + 30:
+        raise SystemExit(f"ev=dip_no_lit_cells: no clear lit cells at those corners (lit median "
+                         f"{float(np.median(lit)) if len(lit) else 0:.0f}, dark median "
+                         f"{float(np.median(dark)) if len(dark) else 0:.0f}); check the corners")
+    dip, clipped, n = measure_dip(g, H, on)
+    return {"dip": dip, "clipped": clipped, "pairs": n, "cells_on": int(on.sum())}
 
 
 def _med(xs) -> float:
