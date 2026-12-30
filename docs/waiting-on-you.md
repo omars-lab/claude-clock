@@ -21,11 +21,7 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
 
 ## Backlog
 
-- `.claude/memories/` is tracked, and the repo is public: a memory note a session writes would be committed.
-  Read each new note before committing, or ignore the notes and keep only `MEMORY.md`.
-- A clone on another Mac still has `origin` pointing at what is now the public repo: re-clone it before its
-  next push.
-- Move the `clock.bytesofpurpose.com` host into `.env`, as endpoints should be.
+Open work lives in `docs/tasks/backlog.md`; finished work in `docs/tasks/done.md`.
 
 ## Choices made without asking (two-way doors)
 
