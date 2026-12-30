@@ -232,8 +232,57 @@ def clock_brightness(device=None, settle_s: float = SETTLE_S):
                              f"device.set_display({'mode=\"auto\"' if mode == 'auto' else f'{level}, \"manual\"'})'") from e
 
 
+@contextmanager
+def _nothing():
+    yield
+
+
+def calibration_frames(W: int = 37) -> list[dict]:
+    """The calibration frame (design section 2, step 2): a solid 8x8 icon, which tells the finder
+    where row 0 and column 0 are, then the text area filled with dots out to its last columns. The
+    icon goes as a base64 PNG, which LaMetric frames accept in place of a gallery icon id; that the
+    My Data (DIY) app takes it in Local Push is checked by looking at the clock the first time."""
+    import base64
+
+    import cv2
+    import numpy as np
+    from camera import glyphs, synth
+    ok, png = cv2.imencode(".png", np.full((8, 8, 3), 255, np.uint8))
+    if not ok:
+        raise SystemExit("ev=calibration_icon_failed: OpenCV could not make the icon PNG")
+    icon = "data:image/png;base64," + base64.b64encode(png.tobytes()).decode()
+    return [{"icon": icon, "text": synth.calibration_text(glyphs.load(), W - glyphs.ICON_W)}]
+
+
+@contextmanager
+def calibration_shown(device=None, usage_frames=None, settle_s: float = SETTLE_S):
+    """Shows the calibration frame on the clock. On the way out, always, the usage frames go back
+    (the pusher's own build of them, the same as its next cycle would send)."""
+    if device is None:
+        from lametric import device
+    device.push_frames(calibration_frames())
+    state.log("clock_calibration_shown")
+    time.sleep(settle_s)
+    try:
+        yield
+    finally:
+        try:
+            if usage_frames is None:
+                from lametric import pusher
+                usage = pusher.build_frames()
+            else:
+                usage = usage_frames()
+            device.push_frames(usage)
+            state.log("clock_usage_frames_back", frames=len(usage))
+        except Exception as e:
+            state.log("clock_usage_frames_back_failed", err=type(e).__name__)
+            raise SystemExit("ev=clock_usage_frames_back_failed: the clock still shows the calibration "
+                             "frame. The pusher puts the usage frames back within 10 minutes, or now with: "
+                             "uv run lametric stats push --force") from e
+
+
 def sweep(cam: dict, levels: list[int], corners=None, n: int = 3, W: int = 37, device=None,
-          settle_s: float = SETTLE_S) -> list[dict]:
+          settle_s: float = SETTLE_S, calibrate: bool = False, usage_frames=None) -> list[dict]:
     """At each clock brightness: a burst, the screen's corners (found, else the ones given), and the
     dip between lit neighbours. The clock's brightness is put back at the end."""
     import cv2
@@ -241,7 +290,8 @@ def sweep(cam: dict, levels: list[int], corners=None, n: int = 3, W: int = 37, d
     from camera import diagnose, find
     root = captures_dir() / f"sweep-{_stamp()}"
     rows = []
-    with clock_brightness(device, settle_s) as set_level:
+    shown = calibration_shown(device, usage_frames, settle_s) if calibrate else _nothing()
+    with shown, clock_brightness(device, settle_s) as set_level:
         for lvl in levels:
             set_level(lvl)
             pics = snap(cam, n, root / f"brightness-{lvl:03d}")

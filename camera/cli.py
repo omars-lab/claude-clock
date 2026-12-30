@@ -109,7 +109,7 @@ def _sweep(a) -> int:
     from camera import capture
     cam = capture.resolve(capture.devices(), a.camera)
     levels = [int(x) for x in a.levels.split(",")]
-    rows = capture.sweep(cam, levels, _corners(a.corners), a.n)
+    rows = capture.sweep(cam, levels, _corners(a.corners), a.n, calibrate=a.calibrate)
     print("brightness  dip    clipped  corners   pictures")
     for r in rows:
         dip = "-" if r["dip"] is None else f"{r['dip']:.3f}"
@@ -183,6 +183,9 @@ def main(argv=None) -> int:
     sw.add_argument("--camera")
     sw.add_argument("--n", type=int, default=3)
     sw.add_argument("--corners", help="x1,y1,...,x4,y4 to use where the finder does not find the screen")
+    sw.add_argument("--calibrate", action="store_true",
+                    help="show the calibration frame during the sweep, so the finder places the screen in "
+                         "every picture; the usage frames go back after (a push to the clock: ask first)")
     rc = sub.add_parser("record", help="a video from a camera, into the state folder")
     rc.add_argument("--seconds", type=float, required=True)
     rc.add_argument("--camera")

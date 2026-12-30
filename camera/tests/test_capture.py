@@ -165,3 +165,40 @@ def test_a_failed_restore_says_how_to_put_the_clock_back(tmp_state):
     with pytest.raises(SystemExit, match='restore_failed.*mode="auto"'):
         with capture.clock_brightness(dev, settle_s=0) as set_level:
             set_level(20)
+
+
+
+def test_the_calibration_frame_is_a_solid_icon_and_a_full_text_area():
+    import base64
+    (f,) = capture.calibration_frames()
+    png = base64.b64decode(f["icon"].split(",", 1)[1])
+    icon = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+    assert icon.shape == (8, 8, 3) and icon.min() == 255
+    assert set(f["text"]) == {"8"}
+
+
+class PushDevice(FakeDevice):
+    def __init__(self, fail_back=False):
+        super().__init__()
+        self.pushed, self.fail_back = [], fail_back
+
+    def push_frames(self, frames):
+        if self.fail_back and self.pushed:
+            raise OSError("clock went away")
+        self.pushed.append(frames)
+
+
+def test_the_usage_frames_go_back_even_when_the_work_fails(tmp_state):
+    dev = PushDevice()
+    usage = [{"icon": "a1", "text": "70%"}]
+    with pytest.raises(RuntimeError):
+        with capture.calibration_shown(dev, lambda: usage, settle_s=0):
+            raise RuntimeError("camera fell over")
+    assert dev.pushed[0][0]["icon"].startswith("data:image/png;base64,") and dev.pushed[1] == usage
+
+
+def test_failing_to_put_the_usage_frames_back_says_so(tmp_state):
+    dev = PushDevice(fail_back=True)
+    with pytest.raises(SystemExit, match="still shows the calibration frame"):
+        with capture.calibration_shown(dev, lambda: [], settle_s=0):
+            pass
