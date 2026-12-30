@@ -25,6 +25,10 @@ Open work lives in `docs/tasks/backlog.md`; finished work in `docs/tasks/done.md
 
 ## Choices made without asking (two-way doors)
 
+- **Memory notes stay off the public repo (2026-12-30).** `.claude/memories/` is now ignored and its
+  `MEMORY.md` index untracked, so a note a session writes can never be committed here. Each Mac keeps
+  its own notes. Undo: remove the `.claude/memories/` line from `.gitignore` and commit the folder.
+
 - **Comment threads stay on this Mac.** `.page-comments/threads/*.jsonl` is ignored, the go-public copy
   leaves the old ones out, and new comments are signed "owner". Undo: remove the ignore line and set
   `author` in `.page-comments/config.json`.

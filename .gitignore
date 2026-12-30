@@ -37,3 +37,6 @@ __pycache__/
 
 # Generated at deploy with the real D1 id (scripts/worker-deploy.py)
 worker/wrangler.deploy.toml
+
+# Claude Code memory: kept on each Mac, never committed (the repo is public)
+.claude/memories/
