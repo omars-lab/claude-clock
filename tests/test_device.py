@@ -105,6 +105,20 @@ def test_apps_and_next(clock):
         ("GET", "/api/v2/device/apps"), ("PUT", "/api/v2/device/apps/next")]
 
 
+def test_display_read_and_set(clock):
+    device.display(cfg=cfg(), base_url=clock.url)
+    device.set_display(20, "manual", cfg=cfg(), base_url=clock.url)
+    device.set_display(mode="auto", cfg=cfg(), base_url=clock.url)
+    assert [(r["method"], r["path"], r["body"]) for r in clock.requests] == [
+        ("GET", "/api/v2/device/display", None),
+        ("PUT", "/api/v2/device/display", {"brightness": 20, "brightness_mode": "manual"}),
+        ("PUT", "/api/v2/device/display", {"brightness_mode": "auto"})]
+    with pytest.raises(ValueError):
+        device.set_display(120, cfg=cfg(), base_url=clock.url)
+    with pytest.raises(ValueError):
+        device.set_display(cfg=cfg(), base_url=clock.url)
+
+
 def test_push_sends_token_and_frames(clock):
     frames = [{"icon": "a76391", "text": "5h 42%"},
               {"icon": "a76391", "goalData": {"start": 0, "current": 42, "end": 100, "unit": "%"}}]
@@ -374,3 +388,11 @@ def test_save_push_clears_the_clipboard_only_once_saved(monkeypatch, capsys):
     monkeypatch.setattr(device, "save_push", refuse)
     assert cli.main(["device", "save-push"]) == 1
     assert calls == ["pbpaste"], "a refused copy stays on the clipboard so it can be fixed"
+
+
+def test_activate_diy_brings_the_my_data_app_to_the_front(clock):
+    clock.reply = {"com.lametric.diy.devwidget": {"widgets": {"w1": {}}}}
+    device.activate_diy(cfg=cfg(), base_url=clock.url)
+    assert [(r["method"], r["path"]) for r in clock.requests] == [
+        ("GET", "/api/v2/device/apps"),
+        ("PUT", "/api/v2/device/apps/com.lametric.diy.devwidget/widgets/w1/activate")]

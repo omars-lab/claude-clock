@@ -99,11 +99,47 @@ pusher-status: ## Is the background pusher running? (pid, last exit code)
 pusher-remove: ## Stop the background pusher and delete its launch agent file
 	python3 scripts/pusher-agent.py --remove
 
+# The camera check (docs/design/camera-check.md). It needs OpenCV, so it has its own uv group and
+# is not part of `make test` or pre-push. The synthetic set and its scores go in the state folder
+# (CLAUDE_CLOCK_STATE/camera/synth), never in the repo.
+CAMERA_RUN := uv run --group camera --group dev
+
+camera-synth: ## Make the synthetic set (N=2000 images per mode, SEED=1) in the state folder and score it; fails on a missed target
+	@$(CAMERA_RUN) python -m camera.cli synth --n $(or $(N),2000) --seed $(or $(SEED),1)
+
+camera-test: ## The camera unit tests, then the 200-image scoring run (needs the camera group: uv sync --group camera)
+	@$(CAMERA_RUN) pytest -q camera/tests
+	@$(CAMERA_RUN) python -m camera.cli synth --n 200 --seed 1
+
+camera-diagnose: ## Which finder step missed, on a set camera-synth already made (N, SEED as there)
+	@$(CAMERA_RUN) python -m camera.cli diagnose --n $(or $(N),2000) --seed $(or $(SEED),1)
+
+camera-devices: ## The cameras macOS lists, with the name and id to pick one by
+	@$(CAMERA_RUN) python -m camera.cli devices
+
+camera-snap: ## A burst of pictures (CAMERA=name or id, N=3, DIM=0..100 dims the clock meanwhile) into the state folder
+	@$(CAMERA_RUN) python -m camera.cli snap --n $(or $(N),3) $(if $(CAMERA),--camera "$(CAMERA)") $(if $(DIM),--dim $(DIM))
+
+camera-sweep: ## The dip at several clock brightness levels (LEVELS=5,10,20,40,75 CAMERA= CORNERS= CALIBRATE=1); changes the live clock, then puts it back
+	@$(CAMERA_RUN) python -m camera.cli sweep --levels $(or $(LEVELS),5,10,20,40,75) $(if $(CAMERA),--camera "$(CAMERA)") $(if $(CORNERS),--corners $(CORNERS)) $(if $(CALIBRATE),--calibrate)
+
+camera-record: ## A video of SECONDS (CAMERA=name or id) into the state folder
+	@$(CAMERA_RUN) python -m camera.cli record --seconds $(or $(SECONDS),$(error SECONDS=<n> is needed)) $(if $(CAMERA),--camera "$(CAMERA)")
+
+camera-split: ## One frame every EVERY seconds (default 0.2) of VIDEO=<file>
+	@$(CAMERA_RUN) python -m camera.cli split "$(or $(VIDEO),$(error VIDEO=<file> is needed))" --every-s $(or $(EVERY),0.2)
+
+camera-dip: ## The dip between lit neighbours on a real picture: IMAGE=<file> CORNERS=x1,y1,...,x4,y4
+	@$(CAMERA_RUN) python -m camera.cli dip "$(or $(IMAGE),$(error IMAGE=<file> is needed))" --corners "$(or $(CORNERS),$(error CORNERS=x1,y1,x2,y2,x3,y3,x4,y4 is needed))"
+
+camera-clean: ## Delete every picture and video the camera commands kept (camera/captures and camera/debug in the state folder)
+	@$(CAMERA_RUN) python -m camera.cli clean
+
 secret-scan: ## Scan the whole git history for secrets
 	@command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks is not installed: brew install gitleaks"; exit 1; }
 	@gitleaks git --redact --no-banner
 
-.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
+.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test camera-diagnose camera-devices camera-snap camera-sweep camera-record camera-split camera-dip camera-clean userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
 
 # page-comments:begin
 .PHONY: comments
