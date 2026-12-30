@@ -92,12 +92,24 @@ were read off the picture by eye. The pictures stay in the state folder; none is
   of the picture; at 40 it was centred. So one set of corners does not fit the whole sweep, and the
   numbers from fixed corners are not usable. Whether the camera was moved or reframes itself (some
   Logitech cameras crop to follow what they see) is not known yet.
-- **Dimming brings the gap back.** By eye, at brightness 5 the gaps between lit pixels are clearly
-  dark and the pixels are not clipped; at 40 the text runs together. With corners read off the
-  centred view, brightness 10 and 20 still measure clipped with a dip under 2%, and 40 and 75 at 0.
+- **Dimming brings the gap back, roughly measured.** At brightness 5 only the left 8 columns
+  of the screen were in the picture. Measured as an 8-column grid with corners read by hand, two
+  of the three snaps give a dip of 0.18 and 0.26; in the third the text had scrolled away. That
+  is the band where the finder found 92 to 99% of the made-up pictures. The pixel centres still
+  clip, so it is the gap that darkens, not the pixels that dim. Corners read off the centred view
+  give brightness 10 and 20 a dip under 2% and 40 and 75 a dip of 0, but those corners may not
+  fit those pictures, since the view moved. The reel was scrolling too, so smear is a second
+  unknown.
 - **The finder needs the calibration frame to place the screen.** On ordinary frames it stops (no
   solid 8x8 icon, or the grid runs off the picture), so the sweep can only find corners itself
   while the calibration frame is showing.
+
+**What changed in the sweep after this run.** The finder fails where the dip is small, which is
+every level above the dimmest. So the sweep now finds the corners once at the dimmest level
+before the levels and once after, and measures every level on those corners. If the two finds
+differ by more than half a pixel step, the view moved and the run stops as void. `--calibrate`
+shows the calibration frame again before each burst, since the background pusher may have sent
+the usage frames in between. The restore of the brightness is read back from the clock.
 
 So the made-up range is not harder than the clock. At this brightness and the camera's own
 exposure, the real clock sits in the very band where the finder fails.

@@ -29,11 +29,14 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
      areas and the solid icon. Pros: holds under any exposure. Cons: a rewrite of the finder's main
      step, likely weeks, and the reader would still lose colours to clipping.
 - **Done since:** dimming is built (`snap --dim`, `sweep`), and the clock always goes back. You allowed
-  one sweep (2026-12-30): at brightness 5 the gaps show by eye; above 10 the pixels still clip. The
-  view moved during the sweep, so its numbers need corners found per picture.
+  one sweep (2026-12-30): at brightness 5 the gap measures 0.18 to 0.26 on the part of the screen in
+  view (rough: corners by hand); above 10 the gap is under 2%. The view moved during the sweep, so
+  the sweep now finds corners before and after and stops if they differ.
 - **Next, for a sweep with numbers:** the camera held still with the whole clock in view, and the
-  calibration frame on the clock while it runs, so the finder places the screen in every picture.
-  Showing that frame is a push to the clock and needs your yes.
+  calibration frame on the clock while it runs (`make camera-sweep CAMERA=Logitech CALIBRATE=1`).
+  Showing that frame is a push to the clock and needs your yes. The first run is one short burst
+  that I look at, to check the clock shows the frame as drawn. Another way, not built: show the
+  frame as a notification, which sits on top of the usage frames and needs nothing sent back.
 
 ## Social preview picture for the repo
 

@@ -117,8 +117,11 @@ camera-diagnose: ## Which finder step missed, on a set camera-synth already made
 camera-devices: ## The cameras macOS lists, with the name and id to pick one by
 	@$(CAMERA_RUN) python -m camera.cli devices
 
-camera-snap: ## A burst of pictures (CAMERA=name or id, N=3) into the state folder; the first run asks for camera access
-	@$(CAMERA_RUN) python -m camera.cli snap --n $(or $(N),3) $(if $(CAMERA),--camera "$(CAMERA)")
+camera-snap: ## A burst of pictures (CAMERA=name or id, N=3, DIM=0..100 dims the clock meanwhile) into the state folder
+	@$(CAMERA_RUN) python -m camera.cli snap --n $(or $(N),3) $(if $(CAMERA),--camera "$(CAMERA)") $(if $(DIM),--dim $(DIM))
+
+camera-sweep: ## The dip at several clock brightness levels (LEVELS=5,10,20,40,75 CAMERA= CORNERS= CALIBRATE=1); changes the live clock, then puts it back
+	@$(CAMERA_RUN) python -m camera.cli sweep --levels $(or $(LEVELS),5,10,20,40,75) $(if $(CAMERA),--camera "$(CAMERA)") $(if $(CORNERS),--corners $(CORNERS)) $(if $(CALIBRATE),--calibrate)
 
 camera-record: ## A video of SECONDS (CAMERA=name or id) into the state folder
 	@$(CAMERA_RUN) python -m camera.cli record --seconds $(or $(SECONDS),$(error SECONDS=<n> is needed)) $(if $(CAMERA),--camera "$(CAMERA)")
@@ -136,7 +139,7 @@ secret-scan: ## Scan the whole git history for secrets
 	@command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks is not installed: brew install gitleaks"; exit 1; }
 	@gitleaks git --redact --no-banner
 
-.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test camera-diagnose camera-devices camera-snap camera-record camera-split camera-dip camera-clean userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
+.PHONY: clock-svg clock-svg-check help install-hooks pre-commit pre-push pusher-plan pusher-install pusher-status pusher-remove secret-scan test camera-synth camera-test camera-diagnose camera-devices camera-snap camera-sweep camera-record camera-split camera-dip camera-clean userscript userscript-shapes userscript-note userscript-plan userscript-tabs userscript-close userscript-focus userscript-open userscript-wait userscript-test worker-plan worker-apply worker-secrets
 
 # page-comments:begin
 .PHONY: comments

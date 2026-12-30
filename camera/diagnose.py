@@ -81,7 +81,7 @@ def real_dip(img: np.ndarray, corners: np.ndarray, W: int = 37) -> dict:
     thr, _ = cv2.threshold(v.reshape(1, -1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     on = (v > thr).reshape(8, W)
     lit, dark = v[on.ravel()], v[~on.ravel()]
-    if not on.any() or not len(dark) or float(np.median(lit)) < float(np.median(dark)) + 30:
+    if not on.any() or not len(dark) or float(np.median(lit)) < 2 * float(np.median(dark)) + 10:
         raise SystemExit(f"ev=dip_no_lit_cells: no clear lit cells at those corners (lit median "
                          f"{float(np.median(lit)) if len(lit) else 0:.0f}, dark median "
                          f"{float(np.median(dark)) if len(dark) else 0:.0f}); check the corners")

@@ -47,6 +47,18 @@ def test_a_real_picture_dip_from_its_corners_matches_the_made_up_measure(tmp_pat
     assert abs(r["dip"] - diagnose._one((path,))["dip"]) < 0.05
 
 
+def test_corners_off_the_screen_are_refused_not_measured(tmp_path):
+    import cv2
+    import numpy as np
+    path, truth = _picture(tmp_path, "clean")
+    img = cv2.imread(path + ".jpg")
+    W = truth["W"]
+    corners = synth.apply_h(np.array(truth["H"]), np.array([[0, 0], [W, 0], [W, 8], [0, 8]], float))
+    off = corners + [0, 3 * float(np.ptp(corners[:, 1]))]  # the same shape, well below the screen
+    with pytest.raises(SystemExit, match="dip_no_lit_cells"):
+        diagnose.real_dip(img, off, W)
+
+
 def test_a_missing_summary_names_the_command_that_makes_it(tmp_state):
     with pytest.raises(SystemExit, match="camera.cli synth --n 7 --seed 3"):
         diagnose.run(3, 7)

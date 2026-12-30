@@ -132,16 +132,23 @@ def test_record_writes_each_frame_as_it_comes_not_all_at_the_end(tmp_state, fake
 
 
 class FakeDevice:
-    def __init__(self, mode="auto", level=75, fail_restore=False):
-        self.calls, self.mode, self.level, self.fail_restore = [], mode, level, fail_restore
+    """A clock that keeps its brightness and mode, so a restore can be read back."""
+    def __init__(self, mode="auto", level=75, fail_restore=False, ignore_restore=False):
+        self.calls, self.mode, self.level = [], mode, level
+        self.fail_restore, self.ignore_restore = fail_restore, ignore_restore
 
     def display(self):
         return {"brightness_mode": self.mode, "brightness": self.level}
 
     def set_display(self, brightness=None, mode=None):
+        restoring = len(self.calls) > 0 and (mode == "auto" or self.calls[-1] != (brightness, mode))
         if self.fail_restore and (mode == "auto" or len(self.calls) > 0):
             raise OSError("clock went away")
         self.calls.append((brightness, mode))
+        if self.ignore_restore and restoring:
+            return
+        self.mode = mode or self.mode
+        self.level = brightness if brightness is not None else self.level
 
 
 def test_the_clock_goes_back_to_auto_even_when_the_work_fails(tmp_state):
@@ -163,6 +170,13 @@ def test_a_manual_clock_goes_back_to_its_own_level(tmp_state):
 def test_a_failed_restore_says_how_to_put_the_clock_back(tmp_state):
     dev = FakeDevice(fail_restore=True)
     with pytest.raises(SystemExit, match='restore_failed.*mode="auto"'):
+        with capture.clock_brightness(dev, settle_s=0) as set_level:
+            set_level(20)
+
+
+def test_a_restore_the_clock_did_not_take_is_caught_by_reading_it_back(tmp_state):
+    dev = FakeDevice(ignore_restore=True)
+    with pytest.raises(SystemExit, match="restore_unconfirmed.*mode='manual'"):
         with capture.clock_brightness(dev, settle_s=0) as set_level:
             set_level(20)
 
@@ -199,6 +213,61 @@ def test_the_usage_frames_go_back_even_when_the_work_fails(tmp_state):
 
 def test_failing_to_put_the_usage_frames_back_says_so(tmp_state):
     dev = PushDevice(fail_back=True)
-    with pytest.raises(SystemExit, match="still shows the calibration frame"):
+    with pytest.raises(SystemExit, match="may still show the calibration frame"):
         with capture.calibration_shown(dev, lambda: [], settle_s=0):
             pass
+
+
+
+def _sweep_setup(monkeypatch, tmp_path, found):
+    """A sweep with a fake camera and finder: found is the list of corner sets the finder returns,
+    one per find burst, in order (None for not found)."""
+    from camera import diagnose
+    shots = iter(range(1000))
+
+    def fake_snap(cam, n, out_dir):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        paths = []
+        for _ in range(n):
+            p = out_dir / f"{next(shots):03d}.jpg"
+            cv2.imwrite(str(p), np.zeros((4, 4, 3), np.uint8))
+            paths.append(p)
+        return paths
+    finds = iter(found)
+
+    def fake_found(pics, W):
+        c = next(finds)
+        return None if c is None else np.asarray(c, float)
+    monkeypatch.setattr(capture, "snap", fake_snap)
+    monkeypatch.setattr(capture, "_found_corners", fake_found)
+    monkeypatch.setattr(diagnose, "real_dip", lambda img, c, W: {"dip": 0.3, "clipped": False, "pairs": 5, "cells_on": 9})
+    monkeypatch.setattr(capture, "captures_dir", lambda: tmp_path)
+
+
+C = [[0, 0], [370, 0], [370, 80], [0, 80]]  # pitch 10 px
+
+
+def test_a_sweep_measures_every_level_on_corners_found_at_the_dimmest(monkeypatch, tmp_path, tmp_state):
+    _sweep_setup(monkeypatch, tmp_path, [C, [[2, 1], [372, 1], [372, 81], [2, 81]]])
+    dev = PushDevice()
+    rows = capture.sweep({"index": 0}, [40, 5], device=dev, settle_s=0, calibrate=True, usage_frames=lambda: ["u"])
+    assert [r["brightness"] for r in rows] == [40, 5]
+    assert all(r["corners"] == "found" and r["dip"] == 0.3 for r in rows)
+    assert dev.calls[0] == (5, "manual") and dev.mode == "auto"
+    assert len(dev.pushed) == 6 and dev.pushed[-1] == ["u"]  # shown first, again before each of 4 bursts, then usage back
+
+
+def test_a_view_that_moved_voids_the_sweep_and_still_restores_the_clock(monkeypatch, tmp_path, tmp_state):
+    _sweep_setup(monkeypatch, tmp_path, [C, [[40, 0], [410, 0], [410, 80], [40, 80]]])
+    dev = PushDevice()
+    with pytest.raises(SystemExit, match="sweep_view_moved.*moved 40.0 px"):
+        capture.sweep({"index": 0}, [5, 40], device=dev, settle_s=0, calibrate=True, usage_frames=lambda: ["u"])
+    assert dev.mode == "auto" and dev.pushed[-1] == ["u"]
+
+
+def test_a_sweep_with_no_corners_found_or_given_stops_before_the_levels(monkeypatch, tmp_path, tmp_state):
+    _sweep_setup(monkeypatch, tmp_path, [None])
+    dev = FakeDevice()
+    with pytest.raises(SystemExit, match="sweep_no_corners"):
+        capture.sweep({"index": 0}, [5, 40], device=dev, settle_s=0)
+    assert dev.calls == [(5, "manual"), (None, "auto")]

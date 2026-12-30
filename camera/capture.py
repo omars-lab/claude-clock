@@ -203,7 +203,8 @@ SETTLE_S = 2.0  # seconds after a brightness change, for the clock and the camer
 @contextmanager
 def clock_brightness(device=None, settle_s: float = SETTLE_S):
     """Yields set(level): the clock's brightness to manual at that level. On the way out, always,
-    even after an error, the clock goes back to the brightness and mode it had before."""
+    even after an error, the clock goes back to the brightness and mode it had before, and that is
+    read back from the clock, not assumed."""
     if device is None:
         from lametric import device
     before = device.display()
@@ -211,6 +212,8 @@ def clock_brightness(device=None, settle_s: float = SETTLE_S):
     if mode not in ("auto", "manual") or not isinstance(level, int):
         raise SystemExit(f"ev=clock_display_unreadable: the clock reported mode={mode!r} brightness={level!r}")
     state.log("clock_display_saved", mode=mode, brightness=level)
+    fix = ("python -c 'from lametric import device; device.set_display("
+           + ('mode="auto"' if mode == "auto" else f'{level}, "manual"') + ")'")
 
     def set_level(n: int) -> None:
         device.set_display(n, "manual")
@@ -224,24 +227,31 @@ def clock_brightness(device=None, settle_s: float = SETTLE_S):
                 device.set_display(mode="auto")
             else:
                 device.set_display(level, "manual")
-            state.log("clock_display_restored", mode=mode, brightness=level)
+            after = device.display()
         except Exception as e:  # the clock must not stay dim without anyone knowing
             state.log("clock_display_restore_failed", err=type(e).__name__)
-            raise SystemExit(f"ev=clock_display_restore_failed: the clock is left at manual brightness. "
-                             f"Put it back with: python -c 'from lametric import device; "
-                             f"device.set_display({'mode=\"auto\"' if mode == 'auto' else f'{level}, \"manual\"'})'") from e
+            raise SystemExit(f"ev=clock_display_restore_failed: the clock may be left at manual brightness. "
+                             f"Put it back with: {fix}") from e
+        if after.get("brightness_mode") != mode or (mode == "manual" and after.get("brightness") != level):
+            state.log("clock_display_restore_unconfirmed", mode=after.get("brightness_mode"),
+                      brightness=after.get("brightness"))
+            raise SystemExit(f"ev=clock_display_restore_unconfirmed: the clock reads mode="
+                             f"{after.get('brightness_mode')!r} brightness={after.get('brightness')!r}, not "
+                             f"{mode}/{level}. Put it back with: {fix}")
+        state.log("clock_display_restored", mode=mode, brightness=level)
 
 
 @contextmanager
-def _nothing():
-    yield
+def _no_calibration():
+    yield lambda: None
 
 
 def calibration_frames(W: int = 37) -> list[dict]:
     """The calibration frame (design section 2, step 2): a solid 8x8 icon, which tells the finder
     where row 0 and column 0 are, then the text area filled with dots out to its last columns. The
-    icon goes as a base64 PNG, which LaMetric frames accept in place of a gallery icon id; that the
-    My Data (DIY) app takes it in Local Push is checked by looking at the clock the first time."""
+    icon goes as a base64 PNG; LaMetric frames take one in place of a gallery icon id, the My Data
+    (DIY) app in Local Push included (docs/research/delivery-options/lametric_side.md). The text
+    width comes from the stand-in font, so the first run on the real clock is looked at."""
     import base64
 
     import cv2
@@ -256,15 +266,20 @@ def calibration_frames(W: int = 37) -> list[dict]:
 
 @contextmanager
 def calibration_shown(device=None, usage_frames=None, settle_s: float = SETTLE_S):
-    """Shows the calibration frame on the clock. On the way out, always, the usage frames go back
-    (the pusher's own build of them, the same as its next cycle would send)."""
+    """Shows the calibration frame on the clock and yields show(), which sends it again: call it
+    before each burst, since the background pusher may have sent the usage frames meanwhile. On
+    the way out, always, the usage frames go back (the pusher's own build of them)."""
     if device is None:
         from lametric import device
-    device.push_frames(calibration_frames())
-    state.log("clock_calibration_shown")
-    time.sleep(settle_s)
+    frames_ = calibration_frames()
+
+    def show() -> None:
+        device.push_frames(frames_)
+        state.log("clock_calibration_shown")
     try:
-        yield
+        show()
+        time.sleep(settle_s)
+        yield show
     finally:
         try:
             if usage_frames is None:
@@ -276,41 +291,75 @@ def calibration_shown(device=None, usage_frames=None, settle_s: float = SETTLE_S
             state.log("clock_usage_frames_back", frames=len(usage))
         except Exception as e:
             state.log("clock_usage_frames_back_failed", err=type(e).__name__)
-            raise SystemExit("ev=clock_usage_frames_back_failed: the clock still shows the calibration "
+            raise SystemExit("ev=clock_usage_frames_back_failed: the clock may still show the calibration "
                              "frame. The pusher puts the usage frames back within 10 minutes, or now with: "
                              "uv run lametric stats push --force") from e
 
 
-def sweep(cam: dict, levels: list[int], corners=None, n: int = 3, W: int = 37, device=None,
-          settle_s: float = SETTLE_S, calibrate: bool = False, usage_frames=None) -> list[dict]:
-    """At each clock brightness: a burst, the screen's corners (found, else the ones given), and the
-    dip between lit neighbours. The clock's brightness is put back at the end."""
+def _found_corners(pics, W):
+    """The median of the corners the finder found across a burst, or None if it found none."""
     import cv2
     import numpy as np
-    from camera import diagnose, find
+    from camera import find
+    got = []
+    for p in pics:
+        f = find.find_screen(cv2.imread(str(p)), W)
+        state.log("camera_sweep_find", pic=Path(p).name, state=f["state"])
+        if f["state"] == "found":
+            got.append(np.asarray(f["corners"], float))
+    return np.median(np.stack(got), axis=0) if got else None
+
+
+def sweep(cam: dict, levels: list[int], corners=None, n: int = 3, W: int = 37, device=None,
+          settle_s: float = SETTLE_S, calibrate: bool = False, usage_frames=None) -> list[dict]:
+    """The dip between lit neighbours at each clock brightness, all on one set of corners.
+
+    The finder needs a visible gap, so it runs only at the dimmest level: once before the levels
+    and once after. If the two disagree by more than half a pixel step, the view moved and the run
+    is void. Without a find, the corners given are used and the view is not checked. The clock's
+    brightness (and with calibrate, its frames) is put back at the end."""
+    import cv2
+    import numpy as np
+    from camera import diagnose
     root = captures_dir() / f"sweep-{_stamp()}"
+    lo = min(levels)
     rows = []
-    shown = calibration_shown(device, usage_frames, settle_s) if calibrate else _nothing()
-    with shown, clock_brightness(device, settle_s) as set_level:
-        for lvl in levels:
+    shown = calibration_shown(device, usage_frames, settle_s) if calibrate else _no_calibration()
+    with shown as show, clock_brightness(device, settle_s) as set_level:
+        def burst(lvl, name):
             set_level(lvl)
-            pics = snap(cam, n, root / f"brightness-{lvl:03d}")
-            dips, how = [], set()
+            show()
+            return snap(cam, n, root / name)
+
+        start = _found_corners(burst(lo, "find-before"), W)
+        if start is None and corners is None:
+            raise SystemExit("ev=sweep_no_corners: the finder did not place the screen at brightness "
+                             f"{lo}; pass --corners, or --calibrate so the clock shows the calibration frame")
+        use, how = (start, "found") if start is not None else (np.asarray(corners, float), "given")
+        state.log("camera_sweep_corners", how=how)
+        for lvl in levels:
+            name = f"brightness-{lvl:03d}"
+            pics = burst(lvl, name)
+            dips, notes = [], set()
             for p in pics:
-                img = cv2.imread(str(p))
-                f = find.find_screen(img, W)
-                c = np.array(f["corners"]) if f["state"] == "found" else (None if corners is None else np.asarray(corners))
-                how.add("found" if f["state"] == "found" else ("given" if corners is not None else f["state"]))
-                if c is not None:
-                    try:
-                        dips.append(diagnose.real_dip(img, c, W))
-                    except SystemExit as e:
-                        how.add(str(e).split(":", 1)[0])
+                try:
+                    dips.append(diagnose.real_dip(cv2.imread(str(p)), use, W))
+                except SystemExit as e:
+                    notes.add(str(e).split(":", 1)[0])
             ok = [d for d in dips if d["dip"] is not None]
-            row = {"brightness": lvl, "pictures": len(pics), "corners": ",".join(sorted(how)),
+            row = {"brightness": lvl, "pictures": len(pics), "corners": ",".join([how, *sorted(notes)]),
                    "dip": float(np.median([d["dip"] for d in ok])) if ok else None,
-                   "clipped": sum(d["clipped"] for d in ok), "dir": str(root / f"brightness-{lvl:03d}")}
+                   "clipped": sum(d["clipped"] for d in ok), "dir": str(root / name)}
             state.log("camera_sweep_level", brightness=lvl, dip=None if row["dip"] is None else round(row["dip"], 3),
                       clipped=row["clipped"], corners=row["corners"])
             rows.append(row)
+        if start is not None:
+            end = _found_corners(burst(lo, "find-after"), W)
+            pitch = float(np.linalg.norm(start[1] - start[0])) / W
+            moved = None if end is None else float(np.max(np.linalg.norm(end - start, axis=1)))
+            state.log("camera_sweep_moved", px=None if moved is None else round(moved, 1), pitch=round(pitch, 1))
+            if moved is None or moved > 0.5 * pitch:
+                raise SystemExit(f"ev=sweep_view_moved: the screen's corners {'were not found again' if moved is None else f'moved {moved:.1f} px (pitch {pitch:.1f})'} "
+                                 f"after the levels, so the numbers are void. Hold the camera still (and turn "
+                                 f"off any auto-framing) and run again. Pictures: {root}")
     return rows
