@@ -111,10 +111,13 @@ were read off the picture by eye. The pictures stay in the state folder; none is
   automatic brightness. The gaps between lit pixels show clearly on the solid icon and the 8s.
 - **A base64 PNG icon is dropped.** The My Data (DIY) app answers "ok" to it and keeps showing the
   old frames. A base64 GIF, as the usage icons use, works.
-- **The clock rotates to its next app within seconds.** It has a second app ("Motivational Bytes")
-  and the pictures of three sweeps caught the usage reel, not the calibration frame, even with My
-  Data brought to the front: the camera takes about 25 seconds to open and warm up. The sweep now
-  shows the frame after the camera is warm, 1.5 seconds before the pictures. Not yet run.
+- **Three sweeps photographed usage frames, not the calibration frame.** The clock's other
+  developer app ("Motivational Bytes", the 2021 quote app fed from Dropbox) shows quotes, so the
+  usage frames came from My Data itself. The likely cause: the clock updates My Data frame by frame
+  (each frame carries an index), so a one-frame push replaced only the first of the 20 usage frames,
+  and the one test that worked caught that frame. The sweep now sends the calibration frame at all
+  20 places, brings My Data to the front, and shows it after the camera is warm (opening and warming
+  take about 25 seconds). Not yet run.
 - **Auto mode keeps a brightness too.** Restoring only the mode left the stored value at 5 (the
   clock was put back to 75 by hand, read back). The restore now sets both.
 

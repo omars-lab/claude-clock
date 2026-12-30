@@ -224,6 +224,13 @@ class PushDevice(FakeDevice):
         self.pushed.append(frames)
 
 
+def test_the_calibration_frame_fills_every_place_the_usage_frames_hold(tmp_state):
+    dev = PushDevice()
+    with capture.calibration_shown(dev, lambda: ["u"] * 20, settle_s=0):
+        pass
+    assert len(dev.pushed[0]) == 20 and len({f["icon"] for f in dev.pushed[0]}) == 1
+
+
 def test_the_usage_frames_go_back_even_when_the_work_fails(tmp_state):
     dev = PushDevice()
     usage = [{"icon": "a1", "text": "70%"}]

@@ -33,10 +33,9 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
   view (rough: corners by hand); above 10 the gap is under 2%. The view moved during the sweep, so
   the sweep now finds corners before and after and stops if they differ.
 - **Done since (2026-12-30, your yes):** the calibration frame shows on the clock as drawn, and
-  the finder places the screen from it. Three sweeps still caught the usage reel, because the clock
-  rotated to its next app while the camera warmed up; the sweep now shows the frame after the
-  camera is warm. One more run is needed. Also: what is the "Motivational Bytes" app on the clock?
-  If it shows the same usage reel, the clock shows it twice in each rotation.
+  the finder places the screen from it. Three sweeps still photographed usage frames. The likely
+  cause is that a one-frame push replaces only the first of the 20 usage frames; the sweep now fills
+  all 20, and shows them after the camera is warm. One more run is needed.
 - **Next, for a sweep with numbers:** the camera held still with the whole clock in view, and the
   calibration frame on the clock while it runs (`make camera-sweep CAMERA=Logitech CALIBRATE=1`).
   Showing that frame is a push to the clock and needs your yes. The first run is one short burst

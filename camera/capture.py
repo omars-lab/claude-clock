@@ -281,12 +281,17 @@ def calibration_shown(device=None, usage_frames=None, settle_s: float = SETTLE_S
     the way out, always, the usage frames go back (the pusher's own build of them)."""
     if device is None:
         from lametric import device
-    frames_ = calibration_frames()
+    if usage_frames is None:
+        from lametric import pusher
+        usage_frames = pusher.build_frames
+    # The calibration frame goes at every index the usage frames hold. Five tries on 2026-12-30
+    # photographed usage frames after a one-frame push; if the clock updates frames by index, a
+    # one-frame push replaces only the first of the 20.
+    frames_ = calibration_frames() * max(1, len(usage_frames()))
 
     def show() -> None:
         device.push_frames(frames_)
-        # The clock rotates its apps, and another app may show the same usage reel, so bring My
-        # Data to the front each time (2026-12-30: a burst caught the other app).
+        # The clock rotates through its apps; bring My Data to the front before each look.
         device.activate_diy()
         state.log("clock_calibration_shown")
     try:
@@ -295,11 +300,7 @@ def calibration_shown(device=None, usage_frames=None, settle_s: float = SETTLE_S
         yield show
     finally:
         try:
-            if usage_frames is None:
-                from lametric import pusher
-                usage = pusher.build_frames()
-            else:
-                usage = usage_frames()
+            usage = usage_frames()
             device.push_frames(usage)
             state.log("clock_usage_frames_back", frames=len(usage))
         except Exception as e:
