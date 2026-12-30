@@ -141,8 +141,8 @@ class FakeDevice:
         return {"brightness_mode": self.mode, "brightness": self.level}
 
     def set_display(self, brightness=None, mode=None):
-        restoring = len(self.calls) > 0 and (mode == "auto" or self.calls[-1] != (brightness, mode))
-        if self.fail_restore and (mode == "auto" or len(self.calls) > 0):
+        restoring = len(self.calls) > 0
+        if self.fail_restore and restoring:
             raise OSError("clock went away")
         self.calls.append((brightness, mode))
         if self.ignore_restore and restoring:
@@ -157,7 +157,7 @@ def test_the_clock_goes_back_to_auto_even_when_the_work_fails(tmp_state):
         with capture.clock_brightness(dev, settle_s=0) as set_level:
             set_level(20)
             raise RuntimeError("camera fell over")
-    assert dev.calls == [(20, "manual"), (None, "auto")]
+    assert dev.calls == [(20, "manual"), (75, "auto")]
 
 
 def test_a_manual_clock_goes_back_to_its_own_level(tmp_state):
@@ -169,9 +169,16 @@ def test_a_manual_clock_goes_back_to_its_own_level(tmp_state):
 
 def test_a_failed_restore_says_how_to_put_the_clock_back(tmp_state):
     dev = FakeDevice(fail_restore=True)
-    with pytest.raises(SystemExit, match='restore_failed.*mode="auto"'):
+    with pytest.raises(SystemExit, match='restore_failed.*set_display\\(75, "auto"\\)'):
         with capture.clock_brightness(dev, settle_s=0) as set_level:
             set_level(20)
+
+
+def test_auto_mode_gets_its_old_brightness_back_too(tmp_state):
+    dev = FakeDevice(mode="auto", level=75)
+    with capture.clock_brightness(dev, settle_s=0) as set_level:
+        set_level(5)
+    assert (dev.mode, dev.level) == ("auto", 75)
 
 
 def test_a_restore_the_clock_did_not_take_is_caught_by_reading_it_back(tmp_state):
@@ -185,8 +192,11 @@ def test_a_restore_the_clock_did_not_take_is_caught_by_reading_it_back(tmp_state
 def test_the_calibration_frame_is_a_solid_icon_and_a_full_text_area():
     import base64
     (f,) = capture.calibration_frames()
-    png = base64.b64decode(f["icon"].split(",", 1)[1])
-    icon = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+    import io
+
+    from PIL import Image
+    assert f["icon"].startswith("data:image/gif;base64,")  # the clock drops a PNG icon
+    icon = np.asarray(Image.open(io.BytesIO(base64.b64decode(f["icon"].split(",", 1)[1]))).convert("RGB"))
     assert icon.shape == (8, 8, 3) and icon.min() == 255
     assert set(f["text"]) == {"8"}
 
@@ -195,6 +205,9 @@ class PushDevice(FakeDevice):
     def __init__(self, fail_back=False):
         super().__init__()
         self.pushed, self.fail_back = [], fail_back
+
+    def activate_diy(self):
+        self.activated = getattr(self, "activated", 0) + 1
 
     def push_frames(self, frames):
         if self.fail_back and self.pushed:
@@ -208,7 +221,7 @@ def test_the_usage_frames_go_back_even_when_the_work_fails(tmp_state):
     with pytest.raises(RuntimeError):
         with capture.calibration_shown(dev, lambda: usage, settle_s=0):
             raise RuntimeError("camera fell over")
-    assert dev.pushed[0][0]["icon"].startswith("data:image/png;base64,") and dev.pushed[1] == usage
+    assert dev.pushed[0][0]["icon"].startswith("data:image/gif;base64,") and dev.pushed[1] == usage
 
 
 def test_failing_to_put_the_usage_frames_back_says_so(tmp_state):
@@ -255,6 +268,7 @@ def test_a_sweep_measures_every_level_on_corners_found_at_the_dimmest(monkeypatc
     assert all(r["corners"] == "found" and r["dip"] == 0.3 for r in rows)
     assert dev.calls[0] == (5, "manual") and dev.mode == "auto"
     assert len(dev.pushed) == 6 and dev.pushed[-1] == ["u"]  # shown first, again before each of 4 bursts, then usage back
+    assert dev.activated == 5  # My Data brought to the front each time
 
 
 def test_a_view_that_moved_voids_the_sweep_and_still_restores_the_clock(monkeypatch, tmp_path, tmp_state):
@@ -270,4 +284,4 @@ def test_a_sweep_with_no_corners_found_or_given_stops_before_the_levels(monkeypa
     dev = FakeDevice()
     with pytest.raises(SystemExit, match="sweep_no_corners"):
         capture.sweep({"index": 0}, [5, 40], device=dev, settle_s=0)
-    assert dev.calls == [(5, "manual"), (None, "auto")]
+    assert dev.calls == [(5, "manual"), (75, "auto")]

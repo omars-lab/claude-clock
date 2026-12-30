@@ -388,3 +388,11 @@ def test_save_push_clears_the_clipboard_only_once_saved(monkeypatch, capsys):
     monkeypatch.setattr(device, "save_push", refuse)
     assert cli.main(["device", "save-push"]) == 1
     assert calls == ["pbpaste"], "a refused copy stays on the clipboard so it can be fixed"
+
+
+def test_activate_diy_brings_the_my_data_app_to_the_front(clock):
+    clock.reply = {"com.lametric.diy.devwidget": {"widgets": {"w1": {}}}}
+    device.activate_diy(cfg=cfg(), base_url=clock.url)
+    assert [(r["method"], r["path"]) for r in clock.requests] == [
+        ("GET", "/api/v2/device/apps"),
+        ("PUT", "/api/v2/device/apps/com.lametric.diy.devwidget/widgets/w1/activate")]

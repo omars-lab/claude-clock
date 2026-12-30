@@ -212,8 +212,7 @@ def clock_brightness(device=None, settle_s: float = SETTLE_S):
     if mode not in ("auto", "manual") or not isinstance(level, int):
         raise SystemExit(f"ev=clock_display_unreadable: the clock reported mode={mode!r} brightness={level!r}")
     state.log("clock_display_saved", mode=mode, brightness=level)
-    fix = ("python -c 'from lametric import device; device.set_display("
-           + ('mode="auto"' if mode == "auto" else f'{level}, "manual"') + ")'")
+    fix = f"python -c 'from lametric import device; device.set_display({level}, \"{mode}\")'"
 
     def set_level(n: int) -> None:
         device.set_display(n, "manual")
@@ -223,16 +222,15 @@ def clock_brightness(device=None, settle_s: float = SETTLE_S):
         yield set_level
     finally:
         try:
-            if mode == "auto":
-                device.set_display(mode="auto")
-            else:
-                device.set_display(level, "manual")
+            # In auto mode the clock still keeps a brightness (the one manual mode would start from),
+            # so both go back: setting only the mode left it at the last level set (2026-12-30).
+            device.set_display(level, mode)
             after = device.display()
         except Exception as e:  # the clock must not stay dim without anyone knowing
             state.log("clock_display_restore_failed", err=type(e).__name__)
             raise SystemExit(f"ev=clock_display_restore_failed: the clock may be left at manual brightness. "
                              f"Put it back with: {fix}") from e
-        if after.get("brightness_mode") != mode or (mode == "manual" and after.get("brightness") != level):
+        if after.get("brightness_mode") != mode or after.get("brightness") != level:
             state.log("clock_display_restore_unconfirmed", mode=after.get("brightness_mode"),
                       brightness=after.get("brightness"))
             raise SystemExit(f"ev=clock_display_restore_unconfirmed: the clock reads mode="
@@ -249,18 +247,19 @@ def _no_calibration():
 def calibration_frames(W: int = 37) -> list[dict]:
     """The calibration frame (design section 2, step 2): a solid 8x8 icon, which tells the finder
     where row 0 and column 0 are, then the text area filled with dots out to its last columns. The
-    icon goes as a base64 PNG; LaMetric frames take one in place of a gallery icon id, the My Data
-    (DIY) app in Local Push included (docs/research/delivery-options/lametric_side.md). The text
-    width comes from the stand-in font, so the first run on the real clock is looked at."""
+    icon goes as a base64 GIF, as the usage frames' icons do. The My Data (DIY) app answers "ok"
+    to a base64 PNG and then drops the frame: the clock kept showing the usage frames
+    (2026-12-30). The text width comes from the stand-in font; on the real clock it reached the
+    last column."""
     import base64
+    import io
 
-    import cv2
-    import numpy as np
+    from PIL import Image
+
     from camera import glyphs, synth
-    ok, png = cv2.imencode(".png", np.full((8, 8, 3), 255, np.uint8))
-    if not ok:
-        raise SystemExit("ev=calibration_icon_failed: OpenCV could not make the icon PNG")
-    icon = "data:image/png;base64," + base64.b64encode(png.tobytes()).decode()
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), (255, 255, 255)).save(buf, "GIF")
+    icon = "data:image/gif;base64," + base64.b64encode(buf.getvalue()).decode()
     return [{"icon": icon, "text": synth.calibration_text(glyphs.load(), W - glyphs.ICON_W)}]
 
 
@@ -275,6 +274,9 @@ def calibration_shown(device=None, usage_frames=None, settle_s: float = SETTLE_S
 
     def show() -> None:
         device.push_frames(frames_)
+        # The clock rotates its apps, and another app may show the same usage reel, so bring My
+        # Data to the front each time (2026-12-30: a burst caught the other app).
+        device.activate_diy()
         state.log("clock_calibration_shown")
     try:
         show()

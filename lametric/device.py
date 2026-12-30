@@ -300,6 +300,15 @@ def _indexed(frames: list[dict]) -> list[dict]:
     return [{**f, "index": i} for i, f in enumerate(frames)]
 
 
+def activate_diy(*, cfg: Config | None = None, base_url: str | None = None, opener=None,
+                 timeout: float = DEFAULT_TIMEOUT) -> dict:
+    """PUT /api/v2/device/apps/<DIY>/widgets/<id>/activate: bring the My Data (DIY) app to the
+    front now. The clock goes on rotating its apps afterwards, so call it again before each look."""
+    widget = diy_widget(cfg=cfg, base_url=base_url, opener=opener, timeout=timeout)
+    return _device_call("PUT", f"/api/v2/device/apps/{DIY_PACKAGE}/widgets/{widget}/activate",
+                        cfg=cfg, base_url=base_url, opener=opener, timeout=timeout)
+
+
 def diy_widget(*, cfg: Config | None = None, base_url: str | None = None, opener=None,
                timeout: float = DEFAULT_TIMEOUT) -> str:
     """The widget id of the My Data (DIY) app on the clock, read from GET /api/v2/device/apps each
