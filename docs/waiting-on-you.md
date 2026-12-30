@@ -28,7 +28,12 @@ the tests, and GitHub secret scanning and push protection are on. The old repo i
   3. **Make the finder work with no visible gap.** Find the screen from the outline of the lit
      areas and the solid icon. Pros: holds under any exposure. Cons: a rewrite of the finder's main
      step, likely weeks, and the reader would still lose colours to clipping.
-- **Meanwhile:** nothing on the clock was changed; the brightness was only read (75, automatic).
+- **Done since:** dimming is built (`snap --dim`, `sweep`), and the clock always goes back. You allowed
+  one sweep (2026-12-30): at brightness 5 the gaps show by eye; above 10 the pixels still clip. The
+  view moved during the sweep, so its numbers need corners found per picture.
+- **Next, for a sweep with numbers:** the camera held still with the whole clock in view, and the
+  calibration frame on the clock while it runs, so the finder places the screen in every picture.
+  Showing that frame is a push to the clock and needs your yes.
 
 ## Social preview picture for the repo
 

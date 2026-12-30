@@ -85,6 +85,20 @@ were read off the picture by eye. The pictures stay in the state folder; none is
   learned from real pictures), and clipping turns the red icon pixels white.
 - **The finder fails on the real picture:** it says the grid runs off the image.
 
+**The brightness sweep (2026-12-30, `camera.cli sweep`, owner's yes to dim the clock).** Brightness
+5, 10, 20, 40 and 75, three snaps each; the clock went back to automatic after (logged).
+
+- **The view moved during the sweep.** At brightness 5 the clock sat at the far left and partly out
+  of the picture; at 40 it was centred. So one set of corners does not fit the whole sweep, and the
+  numbers from fixed corners are not usable. Whether the camera was moved or reframes itself (some
+  Logitech cameras crop to follow what they see) is not known yet.
+- **Dimming brings the gap back.** By eye, at brightness 5 the gaps between lit pixels are clearly
+  dark and the pixels are not clipped; at 40 the text runs together. With corners read off the
+  centred view, brightness 10 and 20 still measure clipped with a dip under 2%, and 40 and 75 at 0.
+- **The finder needs the calibration frame to place the screen.** On ordinary frames it stops (no
+  solid 8x8 icon, or the grid runs off the picture), so the sweep can only find corners itself
+  while the calibration frame is showing.
+
 So the made-up range is not harder than the clock. At this brightness and the camera's own
 exposure, the real clock sits in the very band where the finder fails.
 
