@@ -8,30 +8,27 @@ github.com/omars-lab/claude-clock: one clean commit, the noreply author. CI runs
 the tests, and GitHub secret scanning and push protection are on. The old repo is
 `claude-clock-private`, archived. `check-readme.mjs --repo` finds no "must" findings.
 
-## Camera check: what should the finder be tuned for?
+## Camera check: how do we get a visible gap between lit pixels?
 
-- **Look at:** `docs/issues/camera-finder-thin-gaps.md`. The finder finds 0.99 of pictures with a
-  dip of 20% or more between lit neighbours, but only 0.34 of those under 5%, and 59 of those 97
-  are clipped to white. The real clock showed 20 to 30%, judged by eye; those pictures are not on
-  this Mac.
+- **Look at:** `docs/issues/camera-finder-thin-gaps.md`. The first real pictures (Logitech StreamCam,
+  2026-12-30) show the clock clipped to white with a 2 to 3% dip between lit pixels: the band where
+  the finder finds only about a third of made-up pictures (0.35). On those pictures the finder fails, and
+  the grid reader gets the shape right only when it is given the corners. OpenCV cannot set this
+  camera's exposure on macOS.
 - **Options:**
-  1. **Measure the dip on more real pictures first (recommended).** Point the camera at the clock
-     showing its own clock face (no push needed, so the clock can stay off the network), take a few
-     snaps at the distances and light the camera will really see, and measure each with
-     `make camera-dip`. Then set the made-up blur and gain so the dips match, and keep the harder
-     pictures as a stress set with no target. Pros: tuned to the real clock. Cons: needs camera
-     access, granted once by you, and a few minutes of pointing the camera. Leads to: the
-     calibration mode, on the backlog.
-  2. **Tie the made-up range to the dip now.** Drop pictures whose dip is under about 15%. Pros:
-     quick. Cons: rests on one set of real pictures; could hide a failure the real camera will meet.
+  1. **Dim the clock while the camera reads (recommended).** The camera command sets the clock's
+     brightness to manual and low (for example 20 of 100) for the few seconds it reads, then puts
+     it back to automatic. Pros: the standard device setting (`PUT /api/v2/device/display`), no
+     install, works with any camera. Cons: it changes the live clock for a moment each read, and
+     needs your yes, since nothing changes the clock without you seeing it first. Leads to: a
+     measured dip at a few brightness levels, then the made-up range tied to it.
+  2. **Set the camera's exposure with a UVC tool** (`uvc-util`, open source, or Logitech's own
+     Logi Tune app). Pros: the clock is untouched. Cons: an install, and it ties the check to
+     cameras with those controls.
   3. **Make the finder work with no visible gap.** Find the screen from the outline of the lit
-     areas and the solid icon, not from one peak per dot. Pros: holds up under any blur. Cons: a
-     rewrite of the finder's main step, likely weeks.
-- **Meanwhile:** the finder is unchanged; the measuring tool is `python -m camera.cli diagnose`.
-- **Ready for the filming:** `make camera-devices`, `camera-snap`, `camera-record`, `camera-split`,
-  `camera-dip` and `camera-clean` (skill: `.claude/skills/camera-capture`). The first run asks you
-  for camera access once. The real camera has never been opened, so the camera numbering with an
-  iPhone attached is unproven until then.
+     areas and the solid icon. Pros: holds under any exposure. Cons: a rewrite of the finder's main
+     step, likely weeks, and the reader would still lose colours to clipping.
+- **Meanwhile:** nothing on the clock was changed; the brightness was only read (75, automatic).
 
 ## Social preview picture for the repo
 

@@ -48,15 +48,20 @@ def measure_dip(g: np.ndarray, H: np.ndarray, on: np.ndarray) -> tuple[float | N
     if not pairs:
         return None, False, 0
     cen = synth.apply_h(H, np.array([[c + 0.5, r + 0.5] for r, c in pairs] + [[c + 1.5, r + 0.5] for r, c in pairs]))
-    gap = synth.apply_h(H, np.array([[c + 1.0, r + 0.5] for r, c in pairs]))
 
     def at(xy):
         xs = np.clip(np.round(xy[:, 0]).astype(int), 0, g.shape[1] - 1)
         ys = np.clip(np.round(xy[:, 1]).astype(int), 0, g.shape[0] - 1)
         return g[ys, xs]
+    # The gap is only a few pixels wide on a real picture, so a single sample at its expected place
+    # misses it when the corners are a little off: take the darkest point on a line across it,
+    # from 0.3 to 0.7 of the way between the two centres, and the median of those over all pairs.
+    steps = np.linspace(0.8, 1.2, 9)
+    gap_min = np.min(np.stack([at(synth.apply_h(H, np.array([[c + t, r + 0.5] for r, c in pairs])))
+                               for t in steps]), axis=0)
     c_lvl = float(np.median(at(cen)))
     clipped = c_lvl >= 0.98  # the lit centres sit at white: the camera clipped them
-    dip = 1.0 - float(np.median(at(gap))) / c_lvl if c_lvl > 1e-3 else None
+    dip = 1.0 - float(np.median(gap_min)) / c_lvl if c_lvl > 1e-3 else None
     return dip, clipped, len(pairs)
 
 
